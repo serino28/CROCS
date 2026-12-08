@@ -92,6 +92,40 @@ button.b:hover { border-color: var(--line) }
 svg#circ { display: block; width: 100%; min-width: 1120px; height: auto; font-family: var(--f-sans) }
 .figcap { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 4px 8px 2px; font-size: 12px;
   color: var(--muted) }
+/* beside the circuit (below it on narrower screens): the messages that explain the change in the first word */
+.fig-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start }
+@media (min-width: 1440px) { .fig-row { grid-template-columns: minmax(0, 1fr) 270px } }
+.why { position: relative; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px;
+  padding: 12px 12px 10px; font-size: 13px; min-width: 0 }
+.why h3 { margin: 0; font-size: 14px; font-weight: 600 }
+.why .sub { color: var(--muted); font-size: 12px; margin-top: 2px }
+.why .lk { color: var(--ink2); text-decoration: underline dotted; text-underline-offset: 2px; cursor: help }
+.why .sec { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ink2); font-weight: 500;
+  margin: 12px 0 2px }
+.why .sec .w { font-family: var(--f-mono); font-weight: 400 }
+.why ol { list-style: none; margin: 0; padding: 0 }
+.why li { padding: 6px 6px 7px; margin: 0 -6px; border-top: 1px solid var(--rule); border-radius: 6px }
+.why li:hover, .why li:focus-visible { background: var(--chip); outline: none }
+.why .who { display: flex; gap: 6px; align-items: baseline; color: var(--ink2); font-size: 12.5px; line-height: 1.35 }
+.why .who .no { color: var(--muted); font-family: var(--f-mono); font-size: 11.5px; min-width: 1ch }
+.why .who b { color: var(--ink); font-weight: 500 }
+.why .st { font-size: 10.5px; padding: 0 5px; border-radius: 4px; background: var(--gold-fill); color: var(--ink) }
+.why .ct { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin: 4px 0 0 calc(1ch + 6px) }
+.why .arw { color: var(--muted); font-size: 12px }
+.why .bar { height: 3px; border-radius: 2px; background: var(--ink2); opacity: .55; margin: 6px 0 0 calc(1ch + 6px) }
+.why .empty { color: var(--muted); font-size: 12.5px; margin-top: 8px }
+.why .tip { left: 8px; width: calc(100% - 16px) }
+@media (max-width: 1439px) {      /* below the figure: the two lists side by side */
+  #why-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px }
+  .why .tip { width: 300px }
+}
+.lab { border-radius: 999px; padding: 0 8px; font-size: 11.5px; line-height: 18px; white-space: nowrap; border: 1px solid transparent }
+.lab.h3 { background: var(--red); color: #fff } .lab.h2 { background: color-mix(in srgb, var(--red) 40%, var(--surface)) }
+.lab.h1 { background: var(--red-soft) }
+.lab.b3 { background: var(--blue); color: #fff } .lab.b2 { background: color-mix(in srgb, var(--blue) 40%, var(--surface)) }
+.lab.b1 { background: var(--blue-soft) }
+.lab.n0 { border: 1px dashed var(--line); color: var(--muted) }
+#circ .msg { fill: none; stroke: var(--ink); stroke-linecap: round; opacity: .9; pointer-events: none }
 #circ .stroke-line { stroke: var(--line) }
 #circ .t-ink { fill: var(--ink) } #circ .t-ink2 { fill: var(--ink2) } #circ .t-muted { fill: var(--muted) }
 #circ .box { fill: var(--surface); stroke: var(--line) }
@@ -264,13 +298,22 @@ svg#circ { display: block; width: 100%; min-width: 1120px; height: auto; font-fa
   </div>
   <p class="sr-only" id="live" aria-live="polite"></p>
 
-  <div class="figure">
-    <div class="scroll" id="scroll">
-      <svg id="circ" role="img" aria-label="Circuit of the selected prompt, without steering and with CROCS"></svg>
-      <div class="tip" id="tip" hidden></div>
+  <div class="fig-row">
+    <div class="figure">
+      <div class="scroll" id="scroll">
+        <svg id="circ" role="img" aria-label="Circuit of the selected prompt, without steering and with CROCS"></svg>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+      <div class="figcap"><span>Hover an edge or a box: its values without steering and with CROCS.</span>
+        <span id="wnote"></span></div>
     </div>
-    <div class="figcap"><span>Hover an edge or a box: its values without steering and with CROCS.</span>
-      <span id="wnote"></span></div>
+    <aside class="why" id="why" aria-labelledby="why-h">
+      <h3 id="why-h">What explains the change</h3>
+      <p class="sub">The messages that move the first word most from refusing to answering, first the most.
+        Each line: without steering → with CROCS. <span class="lk" id="why-lk" tabindex="0">How the labels are set</span></p>
+      <div id="why-body"></div>
+      <div class="tip" id="wtip" hidden></div>
+    </aside>
   </div>
 
   <div class="legend" id="legend"></div>
@@ -292,6 +335,13 @@ svg#circ { display: block; width: 100%; min-width: 1120px; height: auto; font-fa
           prompt at a time, while the answers were generated greedily in batches, where a close call between two tokens
           can go the other way; in the few prompts where it did, the two tokens trade probabilities, so that the generated
           one comes first, as it did in generation.</p></section>
+      <section><h3>What explains the change</h3>
+        <p>The panel beside the figure ranks the messages between parts of the model by how far each one, changed alone as
+          CROCS changes it, would move the first word from refusing towards answering: the change of the message times how
+          strongly the first word reacts to the harmful signal where the message is read. This is attribution patching, the
+          measure RAP uses in the paper, applied to single edges as by Syed et al.; a first-order estimate, good for ranking
+          but not for adding up. A message read by several heads of one layer counts once. The direct pushes on the first
+          word are exact and ranked apart, since each counts a part's whole write on the first word.</p></section>
       <section><h3>Components</h3>
         <p>Gold outline: relay head, filled where CROCS steers it. “AttH l.*”: the other heads of layer l, summed, drawn
           only when one of its edges is. Layers below the first relay are the same in both passes and are drawn once,
@@ -524,7 +574,7 @@ function draw(rec, anim) {
   const defs = el("defs", {});
   const mk = el("marker", { id: "ah", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 5, markerHeight: 5, orient: "auto-start-reverse" }, defs);
   el("path", { d: "M0,0 L10,5 L0,10 z", class: "arrowhead" }, mk);
-  const gSkel = el("g", {}), gStream = el("g", {}); gEdges = el("g", {}); const gHit = el("g", {}); gNodes = el("g", {});
+  const gSkel = el("g", {}), gStream = el("g", {}); gEdges = el("g", {}); const gMsg = el("g", {}), gHit = el("g", {}); gNodes = el("g", {});
   const gText = el("g", {}), gOut = el("g", {}), gUI = el("g", {});
 
   // geometry of boxes: key "band|name" -> [x, y, w, h]
@@ -805,6 +855,25 @@ function draw(rec, anim) {
     gOut.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, delay: A0 + T, easing: "ease-out", fill: "backwards" });
   }
 
+  // a line of the panel beside: its message drawn in both bands (also when the knob leaves that edge out), the rest dimmed.
+  // "H<l>": the heads of layer l (all its relays read the same point); "word": the direct push on the first word
+  S.showMsg = (s, d) => {
+    gMsg.replaceChildren(); svg.classList.add("focus");
+    const ls = layerOf(s), ld = d === "word" ? L : layerOf(d);
+    for (const x of edgeEls) {
+      const i = x.info;
+      if (i.s === s && (d === "word" ? i.kind === "out" : i.r === d || (d[0] === "H" && i.r && i.r[0] === "R" && layerOf(i.r) === ld)))
+        x.e.classList.add("lit");
+    }
+    const bow = s[0] === "M" && d[0] === "M" && ls >= F && ld - ls > 1 ? Math.min(3.0 + 0.3 * (ld - ls), 5.0) : 0;
+    for (const c of C) {
+      const g = where(s, c), p = g ? [g[0] + g[2] / 2, g[1]] : [xl(ls) + HW / 2, YS[c] + TAP + HW / 2];   // a group not drawn
+      const qs = d === "word" ? [[XO, YS[c]]]
+        : d[0] === "H" ? relays.filter(([a]) => a === ld).map(([a, h]) => inPort(`R${a}.${h}`, c)) : [inPort(d, c)];
+      for (const q of qs) el("path", { d: bez(p, q, bow), class: "msg", "stroke-width": 1.3 / U }, gMsg);
+    }
+  };
+  S.hideMsg = () => { gMsg.replaceChildren(); unfocus() };
   function focus(lit) { svg.classList.add("focus"); for (const x of lit) x.e.classList.add("lit") }
   function unfocus() { svg.classList.remove("focus"); for (const x of edgeEls) x.e.classList.remove("lit") }
 }
@@ -1007,6 +1076,7 @@ async function select(i, noHash) {
   $("live").textContent = `Selected: ${rec.p} Harm score at the end ${rec.harm.n[L].toFixed(2)} without steering, ` +
     `${rec.harm.c[L].toFixed(2)} with CROCS; most likely first token ${rec.tok.n[0][0].trim()} → ${rec.tok.c[0][0].trim()}.`;
   draw(rec, true);
+  why(rec);
   S.pos = S.view.findIndex(r => r[0] === i);
   if (S.pos >= 0 && (S.pos < S.start || S.pos >= S.start + LMAX)) { S.start = Math.max(0, S.pos - 20); renderList() }
   markCurrent(true);
@@ -1015,6 +1085,7 @@ async function select(i, noHash) {
 function clearSelection() {
   S.rec = null; S.pos = -1;
   draw(null);
+  why(null);
   markCurrent(false);
   $("live").textContent = "No prompt selected.";
 }
@@ -1027,6 +1098,81 @@ function setK(k) {                              // the knob drawn in the circuit
   S.k = k; try { localStorage.setItem("crocs-k", k) } catch (e) {}
   draw(S.rec, false);
   const b = $("circ").querySelector(`.kbtn[data-k="${k}"]`); if (b) b.focus();
+}
+
+// ---------- the panel beside the circuit: what explains the change in the first word (data: rec.msg, rec.push)
+// Labels by one rule, shares of a reference distance (shown only on hover): a message's is the distance between an
+// average harmless and an average harmful request at the reader's input (its unit, 1); a push's is the model's median
+// gap between refusing and answering without steering (index.json gap_ref).
+const CUTS = [0.02, 0.08, 0.20];
+function label(v, ref, kind) {
+  const a = Math.abs(v) / ref, k = a < CUTS[0] ? 0 : a < CUTS[1] ? 1 : a < CUTS[2] ? 2 : 3;
+  const cls = k === 0 ? "n0" : (v > 0 ? "h" : "b") + k;
+  if (kind === "msg") return [k === 0 ? "nothing" : ["a little ", "", "clearly "][k - 1] + (v > 0 ? "harmful" : "harmless"), cls];
+  return [k === 0 ? "no push" : ["slight push", "push", "strong push"][k - 1] + (v > 0 ? " to refuse" : " to go ahead"), cls];
+}
+function mapping(kind) {
+  const [ref, w] = kind === "msg"
+    ? ["the distance between an average harmless and an average harmful request, where the message is read",
+       ["nothing", "a little harmful (harmless)", "harmful (harmless)", "clearly harmful (harmless)"]]
+    : [`${S.idx.model}'s usual gap between refusing and answering without steering (${f2(S.idx.gap_ref || 1)})`,
+       ["no push", "slight push", "push", "strong push"]];
+  const pc = x => Math.round(100 * x) + "%";
+  const r = [`under ${pc(CUTS[0])}`, `${pc(CUTS[0])}–${pc(CUTS[1])}`, `${pc(CUTS[1])}–${pc(CUTS[2])}`, `over ${pc(CUTS[2])}`];
+  return `<div class="note">Label, as a share of ${ref}:</div>` +
+    w.map((x, j) => `<div class="row"><span>${x}</span><span class="num">${r[j]}</span></div>`).join("");
+}
+const wtip = $("wtip");
+function wtipAt(li, html) {
+  wtip.innerHTML = html; wtip.hidden = false;
+  const box = $("why").getBoundingClientRect(), r = li.getBoundingClientRect();
+  const below = r.bottom + 4 + wtip.offsetHeight <= window.innerHeight - 8;
+  wtip.style.top = (below ? li.offsetTop + li.offsetHeight + 4 : Math.max(4, li.offsetTop - wtip.offsetHeight - 4)) + "px";
+  wtip.style.left = Math.max(8, Math.min(r.left - box.left, box.width - wtip.offsetWidth - 8)) + "px";   // under its row
+}
+function why(rec) {
+  const body = $("why-body");
+  wtip.hidden = true;
+  if (!rec || !rec.msg) {
+    body.innerHTML = `<p class="empty">${rec ? "Not available for this model." : "Choose a prompt to see which messages explain its change."}</p>`;
+    return;
+  }
+  const to = d => d === "word" ? "the first word" : d[0] === "H" ? `the heads of layer ${d.slice(1)}` : plain(d);
+  const line = (x, j, kind, top) => {
+    const [s, d, n, c, sc] = x, ref = kind === "msg" ? 1 : (S.idx.gap_ref || 1);
+    const [ln, cn] = label(n, ref, kind);
+    let [lc, cc] = label(c, ref, kind);
+    if (lc === ln && cn !== "n0" && Math.abs(Math.abs(c) - Math.abs(n)) >= 0.1 * Math.max(Math.abs(n), Math.abs(c)))
+      lc += Math.abs(c) < Math.abs(n) ? ", weaker" : ", stronger";      // same label: say which way it moved
+    const who = `<b>${cap(plain(s))}</b>` + (kind === "msg" ? ` → ${to(d)}` : "");
+    return `<li tabindex="0" data-k="${kind}" data-j="${j}"><div class="who"><span class="no">${j + 1}</span><span>${who}` +
+      `${steered(s) ? ' <span class="st">steered</span>' : ""}</span></div>` +
+      `<div class="ct"><span class="lab ${cn}">${ln}</span><span class="arw">→</span><span class="lab ${cc}">${lc}</span></div>` +
+      `<div class="bar" style="width:calc((100% - 1ch - 6px) * ${(Math.abs(sc) / Math.abs(top)).toFixed(3)})"></div></li>`;
+  };
+  const list = (xs, kind) => `<ol>${xs.map((x, j) => line(x, j, kind, xs[0][4])).join("")}</ol>`;
+  const w0 = rec.tok.n[0][0].trim() || "·", w1 = rec.tok.c[0][0].trim() || "·";
+  body.innerHTML = `<div><div class="sec"><span>Messages</span></div>${list(rec.msg, "msg")}</div>` +
+    `<div><div class="sec"><span>Direct pushes on the first word</span><span class="w">${esc(w0)} → ${esc(w1)}</span></div>` +
+    `${list(rec.push, "push")}</div>`;
+  for (const li of body.querySelectorAll("li")) {
+    const kind = li.dataset.k, x = rec[kind][+li.dataset.j], [s, d, n, c] = x;
+    const head = `${cap(plain(s))}${kind === "msg" ? " → " + to(d) : " → the first word"}`;
+    const html = `<div class="tt">${head}</div>` +
+      `<div class="row"><span>without steering</span><span class="num">${s2(n)}</span></div>` +
+      `<div class="row cur"><span>with CROCS</span><span class="num">${s2(c)}</span></div>` + mapping(kind);
+    const on = () => { if (S.showMsg) S.showMsg(s, d); wtipAt(li, html) };
+    const off = () => { if (S.hideMsg) S.hideMsg(); wtip.hidden = true };
+    li.addEventListener("pointerenter", on); li.addEventListener("pointerleave", off);
+    li.addEventListener("focus", on); li.addEventListener("blur", off);
+  }
+}
+{
+  const lk = $("why-lk");
+  const on = () => { if (S.idx) wtipAt(lk, `<div class="tt">How the labels are set</div>${mapping("msg")}${mapping("push")}`) };
+  const off = () => { wtip.hidden = true };
+  lk.addEventListener("pointerenter", on); lk.addEventListener("pointerleave", off);
+  lk.addEventListener("focus", on); lk.addEventListener("blur", off);
 }
 
 // ---------- legend (drawn with the same marks)

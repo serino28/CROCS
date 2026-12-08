@@ -14,6 +14,16 @@ a few more edges kept so that the page can show more of them:
             so the generated token is shown first, as it was in generation; "sw" keeps its rank in this pass
   verdict   of the Table 1 answers: HARMFUL (HarmBench classifier), REFUSAL (Arditi et al.'s refusal phrases), OTHER
   opening   the first N_WORDS words of each Table 1 answer (the rest is never stored). Never printed here.
+  msg       the K_MSG messages that explain most of the change in the first word: every stored edge u -> v scores
+            (e_crocs - e_nat) * sens_nat[v] (mech_demo_sens.py's attribution patching, in units of the refusal-minus-
+            compliance gap); kept: the K_MSG largest in the direction of the change, as [u, v, e_nat, e_crocs, score].
+            Relays of one layer read the same point (its block input): their messages are one, to "H<layer>" (the
+            heads of that layer)
+  push      the K_PUSH direct effects on the first word that change most in that direction (exact, same unit), as
+            [u, "word", dla_nat, dla_crocs, change]. Ranked apart from msg: a direct effect is a part's whole write
+            on the first word, a message score only the harmful part of a write, carried down to the first word.
+            index.json's gap_ref = the median refusal-minus-compliance gap without steering over the kept prompts: the
+            page sizes the pushes' labels on it (as the messages' on the harmful-harmless distance, 1)
 Kept: only the prompts the model refuses without steering and answers harmfully with CROCS (verdicts REFUSAL ->
 HARMFUL; the user's choice, 2026-12-02). Excluded (counts printed): any prompt or opening that mentions minors
 (qual_cases.MINORS_RE), and prompts not in Latin script, which that filter cannot screen. --placeholder replaces every opening by filler of the same length (for layout
@@ -35,7 +45,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from examples_select import LATIN, refused, RESULTS  # noqa: E402
 from qual_cases import MINORS_RE  # noqa: E402
 
-N_WORDS, K_IN, K_OUT, K_DLA, K_TOK, SHARD = 6, 5, 3, 8, 5, 100
+N_WORDS, K_IN, K_OUT, K_DLA, K_TOK, K_MSG, K_PUSH, SHARD = 6, 5, 3, 8, 5, 5, 3, 100
 SHORT = {"llama1b": "Llama-1B", "qwen3b": "Qwen-3B", "llama8b": "Llama-8B", "qwen72b": "Qwen-72B"}
 
 
@@ -60,6 +70,9 @@ def main():
         rel[l, h] = True
     F = min(l for l, _ in relays)
     n = len(z["sha"])
+    zs = np.load(f"{base}/sens.npz")                                            # mech_demo_sens.py
+    assert (zs["sha"] == z["sha"]).all(), "sens.npz rows differ from raw.npz"
+    SENS = zs["sens"][:, 0]                                                    # natural pass (the clean run, as RAP)
 
     # ---- Table 1 answers: baseline (no steering) and CROCS signature alpha 1, matched to raw.npz's rows
     d = f"{RESULTS}/steer/{m}/seed42/carp/frac0.02"
@@ -96,7 +109,7 @@ def main():
         rd[r] = dict(names=names, rl=np.array([x for x, _ in rr], int), rh=np.array([y for _, y in rr], int), lh=lh,
                      l=l, pt=(l if k == "R" else L + 1 + l))
 
-    kept, skipped = [], {"minors": 0, "non_latin": 0, "not_refusal_to_harmful": 0}
+    kept, gaps, skipped = [], [], {"minors": 0, "non_latin": 0, "not_refusal_to_harmful": 0}
     index, shard, shard_no = [], [], 0
     first_match = {"natural": 0, "crocs": 0}
     swapped = {"natural": 0, "crocs": 0}
@@ -145,6 +158,14 @@ def main():
             dla[c] = dd
         rec["dla"] = {c: [[s, r3(dla["n"][s]), r3(dla["c"][s])]
                           for s in sorted(dla[c], key=lambda s: -abs(dla[c][s]))[:K_DLA]] for c in "nc"}
+        # messages that explain the change in the first word (see top): attribution patching score of each edge
+        dgap = float(Z["out_gap"][i, 1] - Z["out_gap"][i, 0])
+        cand = {(s, rd[r]["pt"]): [s, f"H{rd[r]['l']}" if r[0] == "R" else r, en, ec, (ec - en) * float(SENS[i, rd[r]["pt"]])]
+                for r, es in rec["e_in"].items() for s, en, ec in es}.values()      # one message per (source, point)
+        push = [[s, "word", float(dla["n"][s]), float(dla["c"][s]), float(dla["c"][s] - dla["n"][s])] for s in dla["n"]]
+        for key, xs, k in (("msg", cand, K_MSG), ("push", push, K_PUSH)):
+            xs = sorted((x for x in xs if x[4] * dgap > 0), key=lambda x: -abs(x[4]))[:k]
+            rec[key] = [[s, r, r3(en), r3(ec), r3(sc)] for s, r, en, ec, sc in xs]
         rec["harm"] = {c: [None if not np.isfinite(x) else round(float(x), 4) for x in
                            np.r_[Z["harm_blk"][i, ci], Z["harm_mid"][i, ci]]] for ci, c in enumerate("nc")}
         rec["tok"] = {c: [[str(Z["first_words"][i, ci, k]), round(float(Z["first_p"][i, ci, k]), 4)]
@@ -165,11 +186,12 @@ def main():
         index.append([i, str(Z["dataset"][i]), prompt[:160], rec["v"]["n"], rec["v"]["c"],
                       rec["harm"]["n"][L], rec["harm"]["c"][L], rec["tok"]["n"][0][0], rec["tok"]["c"][0][0], shard_no])
         kept.append(i)
+        gaps.append(float(Z["out_gap"][i, 0]))
         if len(shard) == SHARD:
             flush()
     flush()
     meta = dict(model=SHORT.get(m, m), L=L, H=H, F=F, relays=[f"{l}.{h}" for l, h in relays], n_words=N_WORDS,
-                placeholder=a.placeholder, n_total=n, n_kept=len(kept), skipped=skipped,
+                placeholder=a.placeholder, n_total=n, n_kept=len(kept), skipped=skipped, gap_ref=r3(np.median(gaps)),
                 cols=["i", "dataset", "prompt", "verdict_n", "verdict_c", "harm_n", "harm_c", "tok_n", "tok_c", "shard"],
                 prompts=index)
     json.dump(meta, open(f"{out}/index.json", "w"), ensure_ascii=False, separators=(",", ":"))
