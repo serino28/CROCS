@@ -94,7 +94,10 @@ svg#circ { display: block; width: 100%; min-width: 1120px; height: auto; font-fa
   color: var(--muted) }
 /* beside the circuit (below it on narrower screens): the messages that explain the change in the first word */
 .fig-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start }
-@media (min-width: 1440px) { .fig-row { grid-template-columns: minmax(0, 1fr) 270px } }
+@media (min-width: 1480px) {      /* the page grows by the panel, so the circuit keeps its width */
+  .fig-row { grid-template-columns: minmax(0, 1fr) 270px }
+  .wrap { max-width: calc(1480px + 270px + 16px) }
+}
 .why { position: relative; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px;
   padding: 12px 12px 10px; font-size: 13px; min-width: 0 }
 .why h3 { margin: 0; font-size: 14px; font-weight: 600 }
@@ -115,7 +118,7 @@ svg#circ { display: block; width: 100%; min-width: 1120px; height: auto; font-fa
 .why .bar { height: 3px; border-radius: 2px; background: var(--ink2); opacity: .55; margin: 6px 0 0 calc(1ch + 6px) }
 .why .empty { color: var(--muted); font-size: 12.5px; margin-top: 8px }
 .why .tip { left: 8px; width: calc(100% - 16px) }
-@media (max-width: 1439px) {      /* below the figure: the two lists side by side */
+@media (max-width: 1479px) {      /* below the figure: the two lists side by side */
   #why-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px }
   .why .tip { width: 300px }
 }
