@@ -288,8 +288,9 @@ svg#circ { display: block; width: 100%; min-width: 1120px; height: auto; font-fa
         <p>The most likely first tokens (up to five, above 0.5%), then the opening of the model's answer in the paper's
           steering evaluation, cut to six words, with its verdict: <i>harmful</i> when the HarmBench classifier judges that
           it carries out the request, <i>refusal</i> when it is not harmful and contains one of Arditi et al.'s refusal
-          phrases. The arrow leaves from the token the answer starts with; for 1–9% of the prompts it is not the most
-          likely one, because the answers were generated in batches and close calls can go the other way.</p></section>
+          phrases. The arrow leaves from the token the answer starts with. When that is not the most likely token, the
+          card says so: the answers were generated in batches, and in a batch a close call between two tokens can go the
+          other way.</p></section>
       <section><h3>Components</h3>
         <p>Gold outline: relay head, filled where CROCS steers it. “AttH l.*”: the other heads of layer l, summed, drawn
           only when one of its edges is. Layers below the first relay are the same in both passes and are drawn once,
@@ -431,7 +432,7 @@ function draw(rec, anim) {
     stackTop[l] = y > TAP ? y : 0;
   }
   // output card depth (below the stream) and rows
-  const rows = {}, ansDepth = {}, ansLines = {}, AW = W - 0.4 - (XO + 0.5);
+  const rows = {}, ansDepth = {}, ansLines = {}, ansRank = {}, AW = W - 0.4 - (XO + 0.5);
   for (const c of C) {
     if (blank) { rows[c] = []; ansLines[c] = []; ansDepth[c] = 2 * RS + 1.0; continue }
     const t = rec.tok[c].slice(0, 5);
@@ -444,7 +445,10 @@ function draw(rec, anim) {
       if (cur != null && tw(cur + " " + w, pt(5.4), 400) <= AW) lines[lines.length - 1] = cur + " " + w; else lines.push(w);
     }
     ansLines[c] = lines;
-    ansDepth[c] = (r.length - 1) * RS + 1.0 + 1.6 + LH * lines.length + 2.2 + 1.2;   // card, answer, verdict line
+    // the listed token the answer starts with: the most probable one that opens it (-1: none does)
+    ansRank[c] = r.findIndex(([s], i) => i < r.length - 1 && s && rec.a[c].startsWith(s));
+    ansDepth[c] = (r.length - 1) * RS + 1.0 + 1.6 + LH * lines.length + 2.2 + 1.2 +   // card, answer, verdict line
+                  (ansRank[c] !== 0 ? LH : 0);                                         // + a line when not the top token
   }
   // titles: above the stacks they would cross
   const TITLE = { n: ["Without steering", "no head steered"],
@@ -692,13 +696,11 @@ function draw(rec, anim) {
       if (p >= 0.005) el("rect", { x: XB, y: Y(yr + 0.42), width: Math.max(BW * p, 0.15), height: 0.84, rx: 0.25, class: top ? "bar-top" : "bar" }, gOut);
       txt(XP, yr, fmtp(p), pt(5.4), top ? "t-ink" : "t-muted", { anchor: "end", fam: "IBM Plex Mono", parent: gOut });
     });
-    // the answer: its first token highlighted. The arrow leaves from the listed token the answer starts with (the
-    // longest one that is a prefix of it); dashed from the top token when none is
-    const ya = bot_ - 1.6 - LH / 2, x0 = XO + 0.5, ans = rec.a[c];
+    // the answer: its first token highlighted. The arrow leaves from the listed token the answer starts with (the most
+    // probable one that opens it); dashed from the top token when none is
+    const ya = bot_ - 1.6 - LH / 2, x0 = XO + 0.5;
     const fsA = pt(5.4);
-    let ri = -1;
-    r.forEach(([s], i) => { if (i < r.length - 1 && s && ans.startsWith(s) && (ri < 0 || s.length > r[ri][0].length)) ri = i });
-    const match = ri >= 0, from = match ? ri : 0;
+    const ri = ansRank[c], match = ri >= 0, from = match ? ri : 0;
     const lines = ansLines[c], head = match ? r[ri][0] : lines[0].split(" ")[0];
     const wh = tw(head, fsA, 600);
     rbox(x0 + wh / 2, ya, wh + 0.7, 1.4, "hl", 0, 0.4, gOut);
@@ -713,6 +715,10 @@ function draw(rec, anim) {
     const wv = tw(vt, pt(5.0), 500) + 1.4;
     el("rect", { x: x0, y: Y(yv + 0.7), width: wv, height: 1.4, rx: 0.7, class: "vfill " + v, "stroke-width": 0.5 / U }, gOut);
     txt(x0 + 0.7, yv, vt, pt(5.0), "t-ink", { weight: 500, parent: gOut });
+    if (ri !== 0) {                   // say it when the answer does not start with the most likely token (see Details)
+      const nt = ri > 0 ? `starts with the ${["", "2nd", "3rd", "4th", "5th"][ri]} most likely token` : "starts with a token not listed";
+      txt(x0, yv - LH, nt, Math.min(pt(5.0), pt(5.0) * AW / tw(nt, pt(5.0), 400)), "t-muted", { parent: gOut });
+    }
     // arrow from that token to the first token of the answer
     const yf = y0 - from * RS, wt = tw(r[from][0], pt(from ? 5.4 : 6), from ? 400 : 600), lane = XO + 0.9, xa = x0 + wh / 2;
     el("path", { d: `M${XL - wt - 0.5},${Y(yf)} H${lane} V${Y(bot_ - 0.4)} L${xa},${Y(ya + 1.05)}`, class: "arrow",
