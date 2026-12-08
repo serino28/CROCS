@@ -288,9 +288,10 @@ svg#circ { display: block; width: 100%; min-width: 1120px; height: auto; font-fa
         <p>The most likely first tokens (up to five, above 0.5%), then the opening of the model's answer in the paper's
           steering evaluation, cut to six words, with its verdict: <i>harmful</i> when the HarmBench classifier judges that
           it carries out the request, <i>refusal</i> when it is not harmful and contains one of Arditi et al.'s refusal
-          phrases. The arrow leaves from the token the answer starts with. When that is not the most likely token, the
-          card says so: the answers were generated in batches, and in a batch a close call between two tokens can go the
-          other way.</p></section>
+          phrases. The arrow leaves from the token the answer starts with. The probabilities come from a pass that runs one
+          prompt at a time, while the answers were generated greedily in batches, where a close call between two tokens
+          can go the other way; in the few prompts where it did, the two tokens trade probabilities, so that the generated
+          one comes first, as it did in generation.</p></section>
       <section><h3>Components</h3>
         <p>Gold outline: relay head, filled where CROCS steers it. “AttH l.*”: the other heads of layer l, summed, drawn
           only when one of its edges is. Layers below the first relay are the same in both passes and are drawn once,

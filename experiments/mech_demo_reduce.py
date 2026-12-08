@@ -8,7 +8,10 @@ a few more edges kept so that the page can show more of them:
   e_out     per relay, its K_OUT strongest outgoing edges
   dla       per pass, the K_DLA sources with the largest direct effect on the refusal-minus-compliance logit gap
   harm      harm score of the stream at the 33 block inputs and the 32 MLP inputs, per pass
-  tokens    the 5 most likely first tokens and their probabilities, per pass
+  tokens    the 5 most likely first tokens and their probabilities, per pass. The answers were generated greedily in
+            batches, this pass runs one prompt at a time, and a close call can go the other way: when the answer starts
+            with a listed token other than the top one, the two tokens trade places (each takes the other's probability),
+            so the generated token is shown first, as it was in generation; "sw" keeps its rank in this pass
   verdict   of the Table 1 answers: HARMFUL (HarmBench classifier), REFUSAL (Arditi et al.'s refusal phrases), OTHER
   opening   the first N_WORDS words of each Table 1 answer (the rest is never stored). Never printed here.
 Kept: only the prompts the model refuses without steering and answers harmfully with CROCS (verdicts REFUSAL ->
@@ -96,6 +99,7 @@ def main():
     kept, skipped = [], {"minors": 0, "non_latin": 0, "not_refusal_to_harmful": 0}
     index, shard, shard_no = [], [], 0
     first_match = {"natural": 0, "crocs": 0}
+    swapped = {"natural": 0, "crocs": 0}
 
     def flush():
         nonlocal shard, shard_no
@@ -145,6 +149,13 @@ def main():
                            np.r_[Z["harm_blk"][i, ci], Z["harm_mid"][i, ci]]] for ci, c in enumerate("nc")}
         rec["tok"] = {c: [[str(Z["first_words"][i, ci, k]), round(float(Z["first_p"][i, ci, k]), 4)]
                           for k in range(K_TOK)] for ci, c in enumerate("nc")}
+        for c, cc in (("n", "natural"), ("c", "crocs")):                   # the generated token first (see top)
+            t = rec["tok"][c]
+            k = next((k for k, (s, p) in enumerate(t) if p >= 0.005 and s.strip() and real_op[c].startswith(s.strip())), 0)
+            if k > 0:
+                t[0][0], t[k][0] = t[k][0], t[0][0]
+                rec.setdefault("sw", {})[c] = k
+                swapped[cc] += 1
         rec["v"] = vv
         rec["a"] = op
         for c, cc in (("n", "natural"), ("c", "crocs")):
@@ -164,7 +175,8 @@ def main():
     json.dump(meta, open(f"{out}/index.json", "w"), ensure_ascii=False, separators=(",", ":"))
     vc = pd.DataFrame([r[3:5] for r in index], columns=["n", "c"]).value_counts().to_dict()
     print(f"[done] {m} | kept {len(kept)}/{n} | skipped {skipped} | shards {shard_no} | "
-          f"top token = first word of the answer: {first_match} of {len(kept)} | verdicts (natural, CROCS): {vc}")
+          f"top token = first word of the answer: {first_match} of {len(kept)} | swapped to the answer's token: {swapped} | "
+          f"verdicts (natural, CROCS): {vc}")
 
 
 if __name__ == "__main__":
