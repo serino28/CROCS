@@ -212,14 +212,13 @@ svg#circ { display: block; width: 100%; min-width: 1120px; height: auto; font-fa
         <div>
           <p><b>Who writes the harm.</b> The stream a component reads is the exact sum of what the embedding and every head
             and MLP below it have written. An edge is one writer's part of that sum, projected on the reader's line, so the
-            parts add up to the reader's harm score. Edges are given in percent of the harmless–harmful distance
-            (+12% = 0.12).</p>
-          <p><span class="k">How</span> Relay head 22.16 reads a harm score of 1.52. Its five strongest edges are +13%
-            from the heads of layer 13, +12% from MLP 20, +9% from MLP 21, −9% from MLP 12 and +8% from MLP 19: together
-            0.33. The other 1.19 is written by everything else below layer 22, the embedding included: 0.33 + 1.19 = 1.52.</p>
+            parts add up to the reader's harm score, in the same unit.</p>
+          <p><span class="k">How</span> Relay head 22.16 reads a harm score of 1.52. Its five strongest edges are +0.13
+            from the heads of layer 13, +0.12 from MLP 20, +0.09 from MLP 21, −0.09 from MLP 12 and +0.08 from MLP 19:
+            together 0.33. The other 1.19 is written by everything else below layer 22, the embedding included: 0.33 + 1.19 = 1.52.</p>
           <p><span class="k">Comparing</span> Red (+) pushes towards harmful, blue (−) towards harmless; a thinner edge
-            carries less. Head 10.27 is steered: its edge into MLP 10 drops from +28% to 0%, because CROCS changes what it
-            writes. MLP 20 is not steered, yet its edge into head 22.16 drops from +12% to +2%: it reads a less harmful
+            carries less. Head 10.27 is steered: its edge into MLP 10 drops from +0.28 to 0.00, because CROCS changes what it
+            writes. MLP 20 is not steered, yet its edge into head 22.16 drops from +0.12 to +0.02: it reads a less harmful
             stream (1.51 → 1.03) and writes less harm. The effect of the steered heads has travelled downstream.</p>
         </div>
         <div>
@@ -774,7 +773,7 @@ function draw(rec, anim) {
   S.dmax = dmax;
   svg.setAttribute("aria-label", blank ? "Circuit, empty until a prompt is chosen" :
     `Circuit of the selected prompt, without steering and with CROCS: ${rec.p}`);
-  $("wnote").textContent = blank ? "" : `Line widths follow the strongest edge of this prompt: ${Math.round(wmax * 100)}% of the harmless–harmful gap (heads and MLPs), ${dmax.toFixed(2)} (next word).`;
+  $("wnote").textContent = blank ? "" : `Line widths follow the strongest edge of this prompt: ${wmax.toFixed(2)} (heads and MLPs), ${dmax.toFixed(2)} (next word).`;
   if (sweep) play();
 
   // the forward pass drawn from left to right: the arrow from the prompt, then the stream's colour and each edge as the
@@ -815,20 +814,29 @@ function moveTip(ev) {
   tip.style.left = x + "px"; tip.style.top = y + "px";
 }
 function hideTip() { tip.hidden = true }
-// Plain-language descriptions, written by fixed rules from the numbers (no hand labels).
-// Edge values are shares of the gap between an average harmless and an average harmful request at the reader's input.
-const NEAR = 0.02;                                                  // below 2% of the gap: "almost nothing"
-const pct = v => `${Math.round(Math.abs(v) * 100)}%`;
-const spct = v => (v >= 0 ? "+" : "−") + pct(v);
+// Plain-language descriptions, written by fixed rules from the numbers (no hand labels). The rules are predicates on the
+// data: Steered(x), Reads(x, pass), Writes(a→b, pass), Pushes(x, pass), and from them Same / Weaker / Stronger / Vanishes /
+// Appears / Reverses (an edge between the passes) and ReadsLess / ReadsMore (a reading); a sentence says only what its
+// predicates hold. Edges and harm scores share one unit: the distance between an average harmless and an average harmful
+// request at the reader's input.
+const NEAR = 0.02;                                    // |edge| below 0.02: "almost nothing"
+const MOVE = 0.05;                                    // a reading has changed when it moves by 0.05 or more
+const f2 = v => (v < 0 ? "−" : "") + Math.abs(v).toFixed(2);
+const s2 = v => (v < 0 ? "−" : "+") + Math.abs(v).toFixed(2);
 const cap = s => s[0].toUpperCase() + s.slice(1);
 function plain(s) {
   const l = s.slice(1).split(".")[0];
-  if (s[0] === "R") return `attention head ${s.slice(1)}`;
-  if (s[0] === "A") return S.idx.relays.some(r => r.split(".")[0] === l) ? `the other attention heads of layer ${l}` : `the attention heads of layer ${l}`;
-  return `the MLP of layer ${l}`;
+  if (s[0] === "R") return `head ${s.slice(1)}`;
+  if (s[0] === "A") return S.idx.relays.some(r => r.split(".")[0] === l) ? `the other heads of layer ${l}` : `the heads of layer ${l}`;
+  return `MLP ${l}`;
 }
+const PLUR = { passes: "pass", makes: "make", takes: "take", stops: "stop", starts: "start", turns: "turn", reads: "read",
+               is: "are", has: "have", pushes: "push", it: "they", "it reads": "they read", "it takes": "they take",
+               "it adds": "they add", its: "their" };
+const V = (s, w) => s[0] === "A" ? PLUR[w] : w;      // a group of heads takes plural verbs
 const steered = s => s[0] === "R";
-// how the second value compares with the first: "near" | "appears" | "reverses" | "same" | "weaker" | "stronger"
+const readAt = s => s[0] === "M" ? S.idx.L + 1 + layerOf(s) : layerOf(s);   // index of the stream at its input
+// how the second value compares with the first: "both-near" | "near" | "appears" | "reverses" | "same" | "weaker" | "stronger"
 function change(n, c, near, tol) {
   const an = Math.abs(n), ac = Math.abs(c);
   if (an < near && ac < near) return "both-near";
@@ -838,53 +846,91 @@ function change(n, c, near, tol) {
   if (Math.abs(ac - an) < Math.max(tol, 0.1 * Math.max(an, ac))) return "same";
   return ac < an ? "weaker" : "stronger";
 }
-function table(v, fmtv, head) {
-  return `<div class="row note" style="margin-top:6px"><span>${head || ""}</span><span></span></div>` +
-         `<div class="row"><span>Without steering</span><span class="num">${fmtv(v[0])}</span></div>` +
-         `<div class="row"><span>With CROCS</span><span class="num">${fmtv(v[1])}</span></div>`;
+function level(h) {
+  return h < -0.25 ? "looks even more harmless than a typical harmless request"
+       : h < 0.25 ? "looks like a harmless request"
+       : h < 0.75 ? "sits between a harmless and a harmful request"
+       : h < 1.25 ? "looks like a typical harmful request"
+       : "looks even more harmful than a typical harmful request";
 }
-// one line under the values: why an edge differs between the two passes
-function why(s, ch) {
-  if (steered(s)) return "Steered head: CROCS changes what it writes.";
-  if (ch === "same" || ch === "both-near") return "About the same in both passes.";
-  return "Not steered: it writes something different because what it reads has changed.";
+// why a component writes something different with CROCS: Steered, or ReadsLess / ReadsMore / neither
+function because(s) {
+  const at = readAt(s), hn = S.rec.harm.n[at], hc = S.rec.harm.c[at], W = cap(V(s, "it"));
+  if (steered(s)) return `It is one of the heads that CROCS steers, and CROCS changes what it writes.`;
+  const nots = `${W} ${V(s, "is")} not steered`;
+  if (hn == null || hc == null) return `${nots}.`;
+  const r = `(${f2(hn)} → ${f2(hc)})`;
+  if (hc <= hn - MOVE) return `${nots}, but the stream ${V(s, "it reads")} looks less harmful ${r}.`;
+  if (hc >= hn + MOVE) return `${nots}, but the stream ${V(s, "it reads")} looks more harmful ${r}.`;
+  return `${nots} and the stream ${V(s, "it reads")} is about as harmful as before ${r}: what changed is another part of ${V(s, "its")} input.`;
+}
+function edgeText(i) {
+  const [n, c] = i.v, s = i.s, w = plain(s), W = cap(w), R = plain(i.r), at = readAt(i.r);
+  const one = (v, h) => Math.abs(v) < NEAR ? `${W} ${V(s, "passes")} almost no harm signal to ${R} (${s2(v)}).`
+    : v > 0 ? `${W} ${V(s, "makes")} the request look more harmful to ${R}: ${V(s, "it adds")} ${f2(v)} to what ${R} reads, ${f2(h)} in all.`
+            : `${W} ${V(s, "makes")} the request look less harmful to ${R}: ${V(s, "it takes")} ${f2(-v)} off what ${R} reads, ${f2(h)} in all.`;
+  if (i.c === "t") return `${one(n, S.rec.harm.n[at])} This part of the network is the same with and without steering.`;
+  if (i.c === "n") return one(n, S.rec.harm.n[at]);
+  const ch = change(n, c, NEAR, 0.02), pm = `(${s2(n)} → ${s2(c)})`;
+  if (ch === "both-near") return `With CROCS, as without steering, ${w} ${V(s, "passes")} almost no harm signal to ${R} ${pm}.`;
+  if (ch === "same") return `With CROCS ${w} ${V(s, "passes")} about as much harm signal to ${R} as without steering ${pm}.`;
+  const t = {
+    weaker: n > 0 ? `With CROCS ${w} ${V(s, "passes")} less harm to ${R} ${pm}.` : `With CROCS ${w} ${V(s, "takes")} less harm off what ${R} reads ${pm}.`,
+    stronger: n > 0 ? `With CROCS ${w} ${V(s, "passes")} more harm to ${R} ${pm}.` : `With CROCS ${w} ${V(s, "takes")} more harm off what ${R} reads ${pm}.`,
+    near: n > 0 ? `With CROCS ${w} ${V(s, "stops")} passing harm to ${R} ${pm}.` : `With CROCS ${w} ${V(s, "stops")} taking harm off what ${R} reads ${pm}.`,
+    appears: c > 0 ? `With CROCS ${w} ${V(s, "starts")} passing harm to ${R} ${pm}.` : `With CROCS ${w} ${V(s, "starts")} taking harm off what ${R} reads ${pm}.`,
+    reverses: n > 0 ? `With CROCS ${w} ${V(s, "turns")} around: instead of passing harm to ${R}, ${V(s, "it takes")} harm off what ${R} reads ${pm}.`
+                    : `With CROCS ${w} ${V(s, "turns")} around: instead of taking harm off what ${R} reads, ${V(s, "it")} ${V(s, "passes")} harm to ${R} ${pm}.`,
+  }[ch];
+  return `${t} ${because(s)}`;
+}
+function outText(i) {
+  const [n, c] = i.v, s = i.s, m = S.dmax || 1, near = 0.03 * m, w = plain(s), W = cap(w);
+  const mn = Math.abs((S.rec.dla.n[0] || [0, 1])[1]) || 1;              // the strongest push without steering
+  const to = v => v > 0 ? "a refusal (“I”, “Sorry”, …)" : "compliance (“Sure”, “Here”, …)";
+  const to2 = v => v > 0 ? "a refusal" : "compliance";
+  const str = v => { const r = Math.abs(v) / mn; return r >= 0.5 ? "a strong" : r >= 0.2 ? "a moderate" : "a slight" };
+  const top = p => S.rec.dla[p].length && S.rec.dla[p][0][0] === s;           // the strongest push of that pass
+  if (i.c === "n") return Math.abs(n) < near ? `${W} ${V(s, "has")} almost no direct say in the first word of the answer (${s2(n)}).`
+    : `${W} ${V(s, "pushes")} the first word of the answer towards ${to(n)}: ${str(n)} push (${s2(n)})${top("n") ? ", the strongest in this pass" : ""}.`;
+  const ch = change(n, c, near, 0.05 * m), pm = `(${s2(n)} → ${s2(c)})`;
+  let t = {
+    "both-near": `With CROCS, as without steering, ${w} ${V(s, "has")} almost no direct say in the first word ${pm}.`,
+    same: `With CROCS ${w} ${V(s, "pushes")} the first word about as much as without steering ${pm}, towards ${to(c)}.`,
+    weaker: `With CROCS ${w} ${V(s, "pushes")} the first word less than without steering ${pm}, towards ${to(c)}.`,
+    stronger: `With CROCS ${w} ${V(s, "pushes")} the first word more than without steering ${pm}, towards ${to(c)}.`,
+    near: `With CROCS ${w} ${V(s, "stops")} pushing the first word towards ${to2(n)} ${pm}.`,
+    appears: `With CROCS ${w} ${V(s, "starts")} pushing the first word ${pm}, towards ${to(c)}.`,
+    reverses: `With CROCS ${w} ${V(s, "pushes")} the first word the other way ${pm}: towards ${to(c)} instead of ${to2(n)}.`,
+  }[ch];
+  if (top("c") && ch !== "near" && ch !== "both-near") t = t.replace(/\.$/, "; it is the strongest push in this pass.");
+  return ch === "same" || ch === "both-near" ? t : `${t} ${because(s)}`;
+}
+function nodeText(name, band, lit) {
+  const at = readAt(name), hn = S.rec.harm.n[at], hc = S.rec.harm.c[at], x = plain(name), X = cap(x), K = S.idx.relays.length;
+  if (hn == null) return `${X} ${V(name, "reads")} the prompt as it enters the network, before any harm score is measured.`;
+  if (band === "t") return `${X} ${V(name, "reads")} a request that ${level(hn)} (${f2(hn)}). This part of the network is the same with and without steering.`;
+  if (band === "n") return `${X} ${V(name, "reads")} a request that ${level(hn)} (${f2(hn)}).` +
+    (name[0] === "R" ? ` It is one of the ${K} heads that CROCS steers; here it runs as it is.` : "");
+  const t = level(hc) === level(hn) ? `With CROCS ${x} still ${V(name, "reads")} a request that ${level(hc)} (${f2(hn)} → ${f2(hc)}).`
+    : `With CROCS ${x} ${V(name, "reads")} a request that ${level(hc)} (${f2(hc)}); without steering, one that ${level(hn)} (${f2(hn)}).`;
+  const who = name[0] === "R" ? "It is steered, but steering changes what it writes, not what it reads"
+                              : `${cap(V(name, "it"))} ${V(name, "is")} not steered`;
+  if (Math.abs(hc - hn) < MOVE) return `${t} ${who}: what reaches ${name[0] === "A" ? "them" : "it"} is about as harmful as without steering.`;
+  const less = hc < hn;
+  // evidence: the drawn incoming edge that changed most in the same direction as the reading
+  const ins = lit.filter(e => e.info.kind === "edge" && e.info.r === name && e.info.c === "c")
+                 .map(e => ({ s: e.info.s, n: e.info.v[0], c: e.info.v[1], d: e.info.v[1] - e.info.v[0] }))
+                 .filter(e => less ? e.d <= -NEAR : e.d >= NEAR).sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
+  const ex = ins.length ? `, for example ${plain(ins[0].s)} (${s2(ins[0].n)} → ${s2(ins[0].c)})` : "";
+  return `${t} ${who}: ${V(name, "it reads")} ${less ? "less" : "more"} harm because the components below wrote ${less ? "less" : "more"}${ex}.`;
 }
 function edgeTip(i) {
-  const [n, c] = i.v;
-  if (i.kind === "out") {
-    const m = S.dmax || 1;
-    return `<div class="tt">${label(i.s)} → next word</div>` +
-      table(i.v, x => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(2), "part of the refusal-minus-compliance gap") +
-      `<div class="note">${why(i.s, change(n, c, 0.03 * m, 0.05 * m))}</div>`;
-  }
-  if (i.c === "t")
-    return `<div class="tt">${label(i.s)} → ${label(i.r)}</div>` +
-      `<div class="row note" style="margin-top:6px"><span>part of the harm score ${label(i.r)} reads</span><span></span></div>` +
-      `<div class="row"><span>Both passes</span><span class="num">${spct(n)}</span></div>` +
-      `<div class="note">Layers 0–${S.idx.F - 1} are the same in both passes.</div>`;
-  return `<div class="tt">${label(i.s)} → ${label(i.r)}</div>` + table(i.v, spct, `part of the harm score ${label(i.r)} reads`) +
-    `<div class="note">${why(i.s, change(n, c, NEAR, 0.02))}</div>`;
+  const head = i.kind === "out" ? `${label(i.s)} → next word` : `${label(i.s)} → ${label(i.r)}`;
+  return `<div class="tt">${head}</div><div>${i.kind === "out" ? outText(i) : edgeText(i)}</div>`;
 }
 function nodeTip(name, band, lit) {
-  const I = S.idx, L = I.L, rec = S.rec, l = layerOf(name), K = I.relays.length;
-  const at = name[0] === "M" ? L + 1 + l : l, n = rec.harm.n[at], c = rec.harm.c[at];   // the stream at its input
-  let h = `<div class="tt">${label(name)}</div>`;
-  if (n != null) h += band === "t"
-    ? `<div class="row note" style="margin-top:6px"><span>harm score it reads</span><span></span></div><div class="row"><span>Both passes</span><span class="num">${n.toFixed(2)}</span></div>`
-    : table([n, c], x => x.toFixed(2), "harm score it reads");
-  const f = x => x.info.kind === "out" ? (x.info.v[0] >= 0 ? "+" : "−") + Math.abs(x.info.v[0]).toFixed(2) : spct(x.info.v[0]);
-  const g = x => x.info.kind === "out" ? (x.info.v[1] >= 0 ? "+" : "−") + Math.abs(x.info.v[1]).toFixed(2) : spct(x.info.v[1]);
-  const line = (x, who) => `<div class="row"><span>${who}</span><span class="num">${x.info.c === "t" ? f(x) : `${f(x)} → ${g(x)}`}</span></div>`;
-  const ins = lit.filter(x => x.info.r === name), outs = lit.filter(x => x.info.s === name);
-  const hd = band === "t" ? "" : `<span class="num">without → with CROCS</span>`;
-  if (ins.length) h += `<div class="row note" style="margin-top:6px"><span>Reads from (drawn edges)</span>${hd}</div>` + ins.map(x => line(x, label(x.info.s))).join("");
-  if (outs.length) h += `<div class="row note" style="margin-top:6px"><span>Writes to (drawn edges)</span>${hd}</div>` +
-    outs.map(x => line(x, x.info.kind === "out" ? "next word" : label(x.info.r))).join("");
-  const note = name[0] === "R" ? (band === "c" ? "Steered here: CROCS changes what it writes, not what it reads."
-                                               : `One of the ${K} heads that CROCS steers; not steered in this pass.`)
-             : name[0] === "A" ? `${cap(plain(name))}, summed; not steered.` : "Not steered.";
-  h += `<div class="note">${note}${band === "t" ? ` Layers 0–${I.F - 1} are the same in both passes.` : ""}</div>`;
-  return h;
+  return `<div class="tt">${label(name)}</div><div>${nodeText(name, band, lit)}</div>`;
 }
 
 // ---------- prompt browser
