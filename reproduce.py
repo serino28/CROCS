@@ -102,9 +102,11 @@ def steps(m):
                   [[PY, f"{EXP}/mech_example.py", "--model", m], [PY, f"{EXP}/mech_example.py", "--model", m, "--graph"]],
                   [f"{mech}/mech_example/{m}/summary.json", f"{mech}/mech_example/{m}/73aef18e1d17_graph.npz"]))
     if m != "qwen72b":                       # the demo shows the three smaller models
+        # Llama-3.2's chat template writes today's date into the prompt: the demo uses the day the answers were generated
+        date = ["--date", "auto"] if m == "llama1b" else []
         S.append(("mech-demo", "data of the online demo: the same graph for every steering prompt, and how much "
                   "each point of it moves the first word (for the panel on what explains the change)",
-                  [[PY, f"{EXP}/mech_demo.py", "--model", m], [PY, f"{EXP}/mech_demo_sens.py", "--model", m],
+                  [[PY, f"{EXP}/mech_demo.py", "--model", m, *date], [PY, f"{EXP}/mech_demo_sens.py", "--model", m, *date],
                    [PY, f"{EXP}/mech_demo_reduce.py", "--model", m]],
                   [f"{mech}/mech_demo/{m}/site/index.json"]))
     return S

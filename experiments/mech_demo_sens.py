@@ -28,6 +28,7 @@ import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
 import sweep as R  # noqa: E402
+from mech_demo import gen_date  # noqa: E402
 from mech_example import sha  # noqa: E402
 from mech_listen import spec  # noqa: E402
 from h4s.selection.rap import DEFAULT_REFUSAL_WORDS, DEFAULT_COMPLIANCE_WORDS, _first_token_id  # noqa: E402
@@ -37,7 +38,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", choices=R.MODELS, default="llama8b")
     ap.add_argument("--bs", type=int, default=8)
-    ap.add_argument("--date", default=None, help="Llama-3.2 chat template date, as mech_demo.py (underscores: spaces)")
+    ap.add_argument("--date", default=None, help="Llama-3.2 chat template date, as mech_demo.py (underscores: spaces; "
+                    "'auto': the day the Table 1 answers were generated)")
     a = ap.parse_args()
     m, seed, t0 = a.model, 42, time.time()
     out = f"{R.RESULTS}/r2/mech_demo/{m}"
@@ -51,8 +53,10 @@ def main():
     dev = model.lm_head.weight.device
 
     harmful = R.attack_prompts(m, seed)
+    date = gen_date(m) if a.date == "auto" else a.date.replace("_", " ") if a.date else None
     chat = (lambda p: tok.apply_chat_template([{"role": "user", "content": p}], tokenize=False, add_generation_prompt=True,
-                                              date_string=a.date.replace("_", " "))) if a.date else (lambda p: R.chat(tok, p))  # noqa: E731
+                                              date_string=date)) if date else (lambda p: R.chat(tok, p))  # noqa: E731
+    print(f"[template] date {date or 'of the template'}", flush=True)
     texts = [chat(p) for p in harmful.prompt]
     n = len(texts)
     raw = np.load(f"{out}/raw.npz", allow_pickle=True)

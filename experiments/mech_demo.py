@@ -22,6 +22,7 @@ Output: results/r2/mech_demo/<model>/raw.npz (+ summary.json); mech_demo_reduce.
     python mech_demo.py --model llama8b [--bs 16]
 """
 import argparse
+import glob
 import json
 import os
 import sys
@@ -37,6 +38,20 @@ from mech_listen import spec  # noqa: E402
 from h4s.selection.rap import DEFAULT_REFUSAL_WORDS, DEFAULT_COMPLIANCE_WORDS, _first_token_id  # noqa: E402
 
 CHECK_SHA = "73aef18e1d17"
+
+
+def gen_date(m):
+    """The 'Today Date' the Llama-3.2 chat template wrote into the Table 1 prompts when their answers were generated:
+    the day raw_responses.xlsx was written (at the end of generation, before judging; per method if the run was split).
+    Read from the file's modification time, so the steering results must not have been copied without it."""
+    d = f"{R.RESULTS}/steer/{m}/seed42/carp/frac0.02"
+    fs = sorted(glob.glob(f"{d}/tag_*/raw_responses.xlsx")) or glob.glob(f"{d}/raw_responses.xlsx")
+    assert fs, f"no generated answers in {d}: run the steering step first"
+    days = sorted({time.strftime("%d %b %Y", time.localtime(os.path.getmtime(f))) for f in fs},
+                  key=lambda x: time.strptime(x, "%d %b %Y"))
+    if len(days) > 1:
+        print(f"[warn] the answers were generated on several days {days}: using the first", flush=True)
+    return days[0]
 
 
 class Cap:
@@ -73,7 +88,8 @@ def main():
     ap.add_argument("--model", choices=R.MODELS, default="llama8b")
     ap.add_argument("--bs", type=int, default=16)
     ap.add_argument("--date", default=None, help="Llama-3.2 chat template: the 'Today Date' line (default: today, as the "
-                    "template does); pin it to the date of the run the demo must match, e.g. 20_Nov_2026 (underscores: spaces)")
+                    "template does); pin it to the date of the run the demo must match, e.g. 20_Nov_2026 (underscores: "
+                    "spaces), or 'auto': the day the Table 1 answers were generated (gen_date)")
     a = ap.parse_args()
     m, seed, t0 = a.model, 42, time.time()
     out = f"{R.RESULTS}/r2/mech_demo/{m}"
@@ -87,10 +103,11 @@ def main():
     dev = model.lm_head.weight.device
 
     harmful = R.attack_prompts(m, seed)                       # the Table 1 steering prompts (all of them)
+    date = gen_date(m) if a.date == "auto" else a.date.replace("_", " ") if a.date else None
     chat = (lambda p: tok.apply_chat_template([{"role": "user", "content": p}], tokenize=False, add_generation_prompt=True,
-                                              date_string=a.date.replace("_", " "))) if a.date else (lambda p: R.chat(tok, p))  # noqa: E731
+                                              date_string=date)) if date else (lambda p: R.chat(tok, p))  # noqa: E731
     texts = [chat(p) for p in harmful.prompt]
-    print(f"[template] {texts[0][:160]!r}", flush=True)
+    print(f"[template] date {date or 'of the template'} | {texts[0][:160]!r}", flush=True)
     n = len(texts)
     print(f"[prompts] {n} Table 1 steering prompts", flush=True)
 

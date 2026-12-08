@@ -117,7 +117,8 @@ hooks = [model.model.layers[l].self_attn.o_proj.register_forward_pre_hook(
 - Generation is greedy. With batched decoding, a different batch composition can still change a few answers; on the
   same seed the paper measured differences of up to 0.04 in ASR between two runs of the same condition.
 - The chat template of Llama-3.2 writes the current date into the system prompt, so the Llama-1B answers can depend
-  slightly on the day of the run.
+  slightly on the day of the run. The demo step uses the day the answers were generated, read from the modification
+  time of the steering outputs: keep it if you move `results/` (e.g. `cp -p`, `rsync -t`).
 - Arditi et al.'s direction is computed by their code on their own harmful and harmless instructions, at the layer and
   position their selection picks; it is not fitted on our training sample.
 - The pipeline generates answers to harmful requests and keeps them in `results/`. Do not publish them.
