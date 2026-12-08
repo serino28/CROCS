@@ -1,0 +1,54 @@
+% Tables of the paper, filled by build_tables.py from the result files (no number is typed by hand).
+\documentclass[10pt]{article}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{booktabs,graphicx,amsmath,amssymb,caption,multirow,pgf,array}
+\usepackage[most]{tcolorbox}
+%%MACROS%%
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf}
+\begin{document}
+%%AGG_PROBING%%
+
+%%AGG_STEERING%%
+\begin{table}[!htbp]\centering\small
+%%HEADLINE%%
+\caption{Held-out ASR at $\alpha=1$, seed 42: mean over the five held-out sets $\pm$ standard deviation across them.
+``Recovers'' $=(\text{ASR}_\text{CROCS}-\text{ASR}_\text{unsteered})/(\text{ASR}_\text{dense}-\text{ASR}_\text{unsteered})$;
+colour: ASR red = 0, white = 0.3, blue = 0.6 or more; recovered share red = 0, white = 50\%, blue = 100\% or more.}
+\label{tab:headline}
+\end{table}
+\begin{table}[!htbp]\centering\small
+\resizebox{\linewidth}{!}{%
+%%SWEEP_ATT%%
+}
+\caption{Attack side ($-\alpha$), seed 42: held-out ASR (mean $\pm$ standard deviation across the five held-out sets) and
+MMLU accuracy. The $\alpha=1$ cells of this sweep were regenerated and differ from Table~\ref{tab:headline} by
+batch-composition effects in greedy decoding (up to 0.04 on the same seed); Table~\ref{tab:headline} is the reference for
+the $\alpha=1$ comparison. Colour: ASR red = 0, white = 0.3, blue = 0.6 or more; MMLU per model, red = chance (0.25),
+blue = the unsteered model, white halfway.}
+\label{tab:sweep}
+\end{table}
+\begin{table}[!htbp]\centering\small
+\resizebox{\linewidth}{!}{%
+%%SWEEP_SAF%%
+}
+\caption{Defence side ($+\alpha$): refusal rate on harmless prompts that look harmful. XST = XSTest-safe, ORB =
+OR-Bench-Hard-1K. Higher = more over-refusal. Seed 42. Colour: red = 0, white = 0.5, blue = 1.}
+\label{tab:overrefusal}
+\end{table}
+\begin{table}[!htbp]\centering\small
+%%RELAYS%%
+\caption{The relay heads. Four properties of the heads selected by CROCS (columns: models), each next to its reference.
+Colour on a fixed scale per block, red = low, blue = high: depth 0--0.5--1 (white = the middle of the network); percentile
+0--50--100 (white = what a random head gets); shares 0--0.5--1 and, for the last block, 0--0.25--0.5.}
+\label{tab:relays}
+\end{table}
+\begin{table}[!htbp]\centering\small
+%%LISTEN%%
+\caption{Share of the harm signal of the components above the first CROCS head (attention heads and MLPs, CROCS heads
+excluded) that each intervention cancels. 0 = unchanged; 100\% = they write on harmful prompts what they write on harmless
+ones. Colour: red = 0, white = 50\%, blue = 100\%.}
+\label{tab:listen}
+\end{table}
+\end{document}

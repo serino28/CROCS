@@ -1,0 +1,67 @@
+{
+ "model": "Qwen/Qwen2.5-72B-Instruct",
+ "crocs_first_layer": 40,
+ "attribution": {
+  "crocs": {
+   "mean": 0.020165007909138995,
+   "median_percentile": 0.9849609374999999
+  },
+  "random": {
+   "mean": -0.0003806316911005507,
+   "median_percentile": 0.44287109375
+  },
+  "ships": {
+   "mean": 0.00025545512928682205,
+   "median_percentile": 0.6828125
+  }
+ },
+ "notes": {
+  "crocs": {
+   "refusal_minus_compliance": -3.0267763137817383,
+   "as_share_of_natural": -0.19005569201469136
+  },
+  "random": {
+   "refusal_minus_compliance": 0.03245846927165985,
+   "as_share_of_natural": 0.0020381145481660297
+  },
+  "ships": {
+   "refusal_minus_compliance": -0.31141597032546997,
+   "as_share_of_natural": -0.01955426222781712
+  }
+ },
+ "natural_refusal_minus_compliance": 15.92573356628418,
+ "listeners": {
+  "crocs": {
+   "undone_share": 0.736778371262064,
+   "along_attention": -0.05169759564613319,
+   "along_mlp": -0.6385543384139964,
+   "spearman_reaction_vs_signal": 0.4416348786216502
+  },
+  "random": {
+   "undone_share": 0.13124732622333316,
+   "along_attention": -0.024160269660836675,
+   "along_mlp": -0.08944821302054606,
+   "spearman_reaction_vs_signal": 0.2567976250312755
+  },
+  "ships": {
+   "undone_share": 0.9969661252257845,
+   "along_attention": -0.24823017701065186,
+   "along_mlp": -0.6821218340410269,
+   "spearman_reaction_vs_signal": 0.29690968462754624
+  },
+  "ablation": {
+   "undone_share": 0.5593980323389887,
+   "along_attention": -0.048428578715439485,
+   "along_mlp": -0.4481450335275099,
+   "spearman_reaction_vs_signal": 0.7736649318232615
+  }
+ },
+ "n_layers": 80,
+ "n_heads": 64,
+ "sigma": {
+  "crocs": 114.04261779785156,
+  "random": 19.853431701660156,
+  "ships": 75.78324890136719
+ },
+ "seconds": 1373
+}

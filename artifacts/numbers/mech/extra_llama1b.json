@@ -1,0 +1,27 @@
+{
+ "model": "meta-llama/Llama-3.2-1B-Instruct",
+ "additive_layer": 12,
+ "actadd_layer": 8,
+ "n_layers": 16,
+ "sigma_resid": 8.579840660095215,
+ "crocs_first_layer": 8,
+ "summary": {
+  "actadd": {
+   "undone_share": 0.920523369264958,
+   "along_attention": -0.0924419402156218,
+   "along_mlp": -0.6236347816884518,
+   "spearman_reaction_vs_signal": 0.7325464445868035,
+   "crocs_heads_own_signal_undone": 1.123537567802924,
+   "harm_score_last_layer": 0.16171886026859283
+  },
+  "additive": {
+   "undone_share": 0.15452136609791478,
+   "along_attention": -0.06633834739295708,
+   "along_mlp": -0.2628713771700859,
+   "spearman_reaction_vs_signal": 0.26783045056587657,
+   "crocs_heads_own_signal_undone": 0.1629636123809358,
+   "harm_score_last_layer": 0.5636747479438782
+  }
+ },
+ "seconds": 61
+}

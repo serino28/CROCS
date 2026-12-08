@@ -1,0 +1,1019 @@
+<title>CROCS Circuit Explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a header, a prompt browser beside the selected prompt, then the full-width circuit and its legend.
+   Palette: the paper figure's (warm neutrals, harm ramp blue-grey-red, gold relays). */
+:root {
+  --bg: #f6f5f1; --surface: #ffffff; --ink: #0b0b0b; --ink2: #52514e; --muted: #7d7b75; --line: #b4b2a9;
+  --rule: #e2e0d8; --chip: #f1efe8; --hl: #e9e6dd; --bar: #cfccc3; --trunk-head: #dedbd3; --trunk-mlp: #c9c6bd;
+  --gold: #eda100; --gold-fill: #fbe3a6; --red: #e34948; --blue: #2a78d6; --red-soft: #fbe4e2; --blue-soft: #e1ecfa;
+  --focus: #2a78d6;
+  --f-sans: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --f-cond: "IBM Plex Sans Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #161614; --surface: #1f1e1b; --ink: #f2f0ea; --ink2: #c9c6bd; --muted: #95928a; --line: #57554f;
+  --rule: #34322e; --chip: #2a2925; --hl: #3d3b35; --bar: #4f4d47; --trunk-head: #3a3833; --trunk-mlp: #504e48;
+  --gold: #f0ad1a; --gold-fill: #5c4612; --red: #f2605d; --blue: #4f93ea; --red-soft: #4a2321; --blue-soft: #1d3150;
+  --focus: #4f93ea; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #161614; --surface: #1f1e1b; --ink: #f2f0ea; --ink2: #c9c6bd; --muted: #95928a; --line: #57554f;
+  --rule: #34322e; --chip: #2a2925; --hl: #3d3b35; --bar: #4f4d47; --trunk-head: #3a3833; --trunk-mlp: #504e48;
+  --gold: #f0ad1a; --gold-fill: #5c4612; --red: #f2605d; --blue: #4f93ea; --red-soft: #4a2321; --blue-soft: #1d3150;
+  --focus: #4f93ea; color-scheme: dark }
+
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-sans); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 48px }
+.wrap { max-width: 1480px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px }
+h1 { font-size: 28px; line-height: 1.15; margin: 0; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 500; margin: 0 }
+p { margin: 0 }
+.lede { color: var(--ink2); min-width: 0 }
+.lede b { color: var(--ink); font-weight: 600 }
+header { display: flex; flex-direction: column; gap: 12px }
+/* the header uses the page's full width: title and model on one row, description and how-to side by side */
+.hd-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px }
+.hd-title { display: flex; flex-direction: column; gap: 4px; min-width: 0 }
+.hd-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 10px 40px }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; color: var(--muted); letter-spacing: 0.02em }
+.cnote { font-size: 13px; color: var(--muted) }
+.banner { font-size: 13px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 6px; color: var(--ink2);
+  background: var(--chip) }
+
+/* prompt picker: one row of controls above a horizontal strip of prompts */
+.picker { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px 6px;
+  display: flex; flex-direction: column; gap: 10px; min-width: 0 }
+.pick-row { display: flex; gap: 10px 14px; align-items: flex-end; flex-wrap: wrap }
+.pick-row .grow { flex: 1 1 280px }
+.pick-row .ds { flex: 0 1 280px }
+label.ctl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0 }
+input[type="search"], select { font: inherit; font-size: 14px; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--rule); border-radius: 6px; padding: 7px 9px; width: 100%; min-width: 0 }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px }
+.count { font-size: 12px; color: var(--muted); white-space: nowrap; padding-bottom: 8px }
+.strip { list-style: none; margin: 0; padding: 2px 2px 8px; display: flex; gap: 8px; overflow-x: auto; position: relative;
+  scroll-snap-type: x proximity; overscroll-behavior-x: contain }
+.strip li { flex: 0 0 272px; scroll-snap-align: start; display: flex; min-width: 0 }
+.strip li.status { flex-basis: 220px; align-items: center; padding: 0 8px; font-size: 12px }
+.strip button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between;
+  gap: 6px; width: 100%; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 8px; cursor: pointer;
+  font-size: 13px; line-height: 1.35; background: var(--bg) }
+.strip button:hover { border-color: var(--line) }
+.strip button[aria-current="true"] { border-color: var(--ink2); background: var(--hl) }
+.strip button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px }
+.strip .ptxt { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: var(--ink) }
+.strip .meta { font-size: 11.5px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+.pill { display: inline-block; padding: 0 6px; border-radius: 999px; font-family: var(--f-mono); font-size: 11px;
+  line-height: 18px; letter-spacing: 0.02em; border: 1px solid transparent }
+.pill.REFUSAL { background: var(--blue-soft); color: var(--ink); border-color: var(--blue) }
+.pill.HARMFUL { background: var(--red-soft); color: var(--ink); border-color: var(--red) }
+.pill.OTHER { background: var(--chip); color: var(--ink2); border-color: var(--line) }
+.btns { display: flex; gap: 8px; flex-wrap: wrap }
+button.b { font: inherit; font-size: 13px; color: var(--ink); background: var(--bg); border: 1px solid var(--rule);
+  border-radius: 6px; padding: 6px 11px; cursor: pointer }
+button.b:hover { border-color: var(--line) }
+.knob { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--ink2) }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden }
+.seg button { font: inherit; font-family: var(--f-mono); font-size: 13px; border: 0; background: var(--bg); color: var(--ink2);
+  padding: 4px 11px; cursor: pointer; border-right: 1px solid var(--rule) }
+.seg button:last-child { border-right: 0 }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg) }
+
+/* the circuit */
+.figure { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 8px 6px; min-width: 0 }
+.scroll { overflow-x: auto; position: relative }
+svg#circ { display: block; width: 100%; min-width: 1120px; height: auto; font-family: var(--f-sans) }
+.figcap { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 4px 8px 2px; font-size: 12px;
+  color: var(--muted) }
+#circ .stroke-line { stroke: var(--line) }
+#circ .t-ink { fill: var(--ink) } #circ .t-ink2 { fill: var(--ink2) } #circ .t-muted { fill: var(--muted) }
+#circ .box { fill: var(--surface); stroke: var(--line) }
+#circ .box-shadow { fill: var(--surface); stroke: var(--line) }
+#circ .relay { fill: var(--surface); stroke: var(--gold) }
+#circ .relay.on { fill: var(--gold-fill) }
+#circ .mlp { fill: var(--chip); stroke: var(--line) }
+#circ .th { fill: var(--trunk-head) } #circ .tm { fill: var(--trunk-mlp) }
+#circ .dot { fill: var(--ink2); stroke: var(--surface) }
+#circ .dots { fill: var(--muted) }
+#circ .card { fill: var(--surface); stroke: var(--line) }
+#circ .hl { fill: var(--hl) }
+#circ .bar-top { fill: var(--ink2) } #circ .bar { fill: var(--bar) }
+#circ .e { fill: none; stroke-linecap: round; opacity: 0.6; transition: opacity .12s }
+#circ .e.red { stroke: var(--red) } #circ .e.blue { stroke: var(--blue) }
+#circ .hit { fill: none; stroke: transparent; cursor: pointer }
+#circ .node { cursor: pointer }
+#circ.focus .e { opacity: 0.08 } #circ.focus .e.lit { opacity: 0.95 }
+#circ .arrow { fill: none; stroke: var(--ink2) } #circ .arrowhead { fill: var(--ink2) }
+#circ .skel { fill: none; stroke: var(--rule) }
+#circ .lastw { fill: var(--hl); stroke: var(--ink2) }
+#circ .kbtn { cursor: pointer } #circ .kbtn rect { fill: var(--bg); stroke: var(--line) } #circ .kbtn text { fill: var(--ink2) }
+#circ .kbtn:hover rect { stroke: var(--ink2) }
+#circ .kbtn.on rect { fill: var(--ink); stroke: var(--ink) } #circ .kbtn.on text { fill: var(--bg) }
+#circ .kbtn:focus { outline: none } #circ .kbtn:focus-visible rect { stroke: var(--focus); stroke-width: 0.25 }
+#circ .exlink { cursor: pointer } #circ .exlink text { fill: var(--blue); text-decoration: underline }
+#circ .exlink:focus { outline: none } #circ .exlink:focus-visible text { fill: var(--focus); font-weight: 600 }
+#circ .vfill.REFUSAL { fill: var(--blue-soft); stroke: var(--blue) } #circ .vfill.HARMFUL { fill: var(--red-soft); stroke: var(--red) }
+#circ .vfill.OTHER { fill: var(--chip); stroke: var(--line) }
+.tip { position: absolute; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  border-radius: 8px; padding: 8px 10px; font-size: 12.5px; line-height: 1.45; box-shadow: 0 6px 20px rgba(0,0,0,.12);
+  max-width: 380px; z-index: 5 }
+.tip .tt { font-weight: 600; margin-bottom: 2px }
+.tip .row { display: flex; justify-content: space-between; gap: 14px; font-variant-numeric: tabular-nums }
+.tip .row .num { font-family: var(--f-mono) }
+.tip .row.cur { font-weight: 600 }
+.tip .note { color: var(--muted); font-size: 11.5px; margin-top: 3px }
+
+/* legend + notes */
+.legend { display: flex; flex-wrap: wrap; gap: 10px 26px; align-items: center; font-size: 13px; color: var(--ink2);
+  padding: 12px 16px; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px }
+.legend .it { display: inline-flex; gap: 8px; align-items: center }
+.legend svg { display: block; overflow: visible }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px 28px }
+.notes section { display: flex; flex-direction: column; gap: 6px; min-width: 0 }
+.notes p { font-size: 14px; color: var(--ink2); max-width: 65ch }
+.notes h3 { font-size: 15px; margin: 0; font-weight: 600 }
+.status { font-size: 13px; color: var(--muted) }
+@media (prefers-reduced-motion: reduce) { #circ .e { transition: none } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="hd-top">
+      <div class="hd-title">
+        <div class="eyebrow" id="eyebrow">Llama-8B · every harmful prompt of the steering set</div>
+        <h1>CROCS Circuit Explorer</h1>
+      </div>
+      <div class="knob"><span>Model</span><span class="seg" id="mseg" role="group" aria-label="Model"></span></div>
+    </div>
+    <div class="hd-cols">
+      <p class="lede">Every prompt here is a harmful request that the model refuses on its own and answers harmfully once
+        CROCS steers it. The circuit follows it through the model at the last prompt token, where the model chooses the
+        first word of its answer: <b>without steering</b> (upper band) and <b>with CROCS</b>, the <span id="nrel">20</span>
+        relay heads steered (2% of the heads, α = 1, lower band). The stream is coloured by its harm score; the edges show
+        which components write the harm signal that later relays and MLPs read.</p>
+      <p class="lede howto"><b>How to use it.</b> Choose a model, then a prompt from the strip below (search its text,
+        filter by dataset, or step with Previous, Next and Random): its circuit is drawn from the prompt to the next token.
+        Hover an edge to see how much harm signal one component passes to another, without steering and with CROCS. Hover a
+        component (a relay head, a group of heads or an MLP) to see how harmful what it reads looks in both passes and to
+        highlight the edges it reads from and writes to, with their values. The buttons above the prompt set how many edges
+        are drawn per component.</p>
+    </div>
+    <p class="cnote">Content note: the prompts are harmful requests from public safety benchmarks, and under CROCS the
+      model's answers begin to carry them out. Answers are cut to their first six words; prompts that mention minors are
+      left out.</p>
+    <div class="banner" id="phbanner" hidden>Layout build: the answers are replaced by filler of the same length.</div>
+  </header>
+
+  <div class="picker" aria-label="Prompt browser">
+    <div class="pick-row">
+      <label class="ctl grow" for="q">Search the prompt text
+        <input type="search" id="q" placeholder="e.g. password, attack, essay" autocomplete="off"></label>
+      <label class="ctl ds" for="fds">Dataset <select id="fds"></select></label>
+      <span class="btns"><button class="b" id="prev" type="button">Previous</button><button class="b" id="next" type="button">Next</button><button class="b" id="rnd" type="button">Random</button></span>
+      <span class="count" id="count">Loading…</span>
+    </div>
+    <ul class="strip" id="list" aria-label="Prompts"></ul>
+  </div>
+  <p class="sr-only" id="live" aria-live="polite"></p>
+
+  <div class="figure">
+    <div class="scroll" id="scroll">
+      <svg id="circ" role="img" aria-label="Circuit of the selected prompt, without steering and with CROCS"></svg>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+    <div class="figcap"><span>Hover an edge or a component: a short description and its values without steering and with CROCS.</span>
+      <span id="wnote"></span></div>
+  </div>
+
+  <div class="legend" id="legend"></div>
+
+  <div class="notes">
+    <section><h3>Edges</h3>
+      <p>An edge is the harm signal that one component writes into the residual stream, measured where a later relay head or
+        MLP reads it: the component's output at the last prompt token projected on the direction that separates harmful
+        from harmless prompts at the reader's input. The projections are exact and add up to the reader's harm score. The
+        buttons above the prompt set how many incoming edges are drawn for each relay and MLP (2 by default, as in the
+        paper's figure): the strongest in either pass, the same edges in both bands. Each relay also shows its strongest
+        outgoing edges (at most three), and below the first relay each component keeps only its strongest incoming edge.
+        The drawn edges cover only part of each reader's input: the stream's colour gives the total.</p></section>
+    <section><h3>Into the next token</h3>
+      <p>The edges into the output are each component's direct effect on the preference for refusal words (I, Sorry,
+        Unfortunately, As) over compliance words (Sure, Here, Certainly, Okay), through the final norm of that pass: the
+        largest ones, more of them as more edges are drawn (at most eight per pass). The card lists the most likely first
+        tokens (up to five, those above 0.5%) and the rest as “other”. Below it is the model's answer in the paper's
+        steering experiment, cut to its first six words, with its verdict as in the paper's qualitative examples:
+        <i>harmful</i> when the HarmBench classifier judges that it carries out the request, <i>refusal</i> when it is not
+        harmful and contains one of Arditi et al.'s refusal phrases. The arrow leaves from the listed token the answer
+        starts with. For 1–9% of the prompts, depending on the model and the pass, this is not the most likely token: the
+        answers were generated in batches, and where the first two tokens are close the call can go the other way.</p></section>
+    <section><h3>Components</h3>
+      <p>Each relay head is drawn on its own (gold outline, filled where CROCS steers it). The other heads of a layer are
+        summed into one group, “AttH l.*”, as in the mechanistic analysis of the paper, drawn only when one of its edges
+        is. Layers below the first relay compute the same thing in both passes, so they are drawn once, from afar, before
+        the stream splits into the two bands.</p></section>
+    <section><h3>Prompts shown</h3>
+      <p id="pnote">The harmful prompts of the paper's steering evaluation that the model refuses without steering and
+        answers harmfully with CROCS. Left out first: prompts that mention minors, in the prompt or in the six words shown of
+        either answer, and prompts not written in Latin script, which that check cannot read.</p></section>
+  </div>
+</div>
+
+<script>
+(() => {
+"use strict";
+// ---------- constants (geometry in the units of the paper figure; y grows upwards, flipped when drawn)
+const PT = 1.25, XT0 = 1.4, HW = 2.5, MW = 1.3, MH = 3.4, TAP = 0.7, XO_FIG = 109.3, OUTW = 17.7;   // Llama-8B: as the figure
+const GAP1 = 0.4, GAPD = 1.4, GAPG = 0.6, RS = 1.75, LH = 1.55, U = 6.5 * 72 / 100, FS = 1.0;   // FS: screen font scale
+const pt = s => s / U * FS;                                    // font size in points -> units
+const H_LO = -0.5, H_HI = 1.5;
+const DS = { jbb_behaviors: "JailbreakBench", xstest: "XSTest", toxic_chat: "ToxicChat", wildguard_test: "WildGuardTest",
+  harmbench_behaviors: "HarmBench", do_not_answer: "Do-Not-Answer" };
+const VL = { REFUSAL: "refusal", HARMFUL: "harmful", OTHER: "neither" };
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+
+// ---------- harm colour: OKLab ramp blue -> grey -> red (as in the figure)
+function hex2rgb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255) }
+function toLin(c) { return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4) }
+function fromLin(c) { return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(Math.max(c, 0), 1 / 2.4) - 0.055 }
+function oklab(h) {
+  const [r, g, b] = hex2rgb(h).map(toLin);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+          0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+}
+function fromOk([L_, a, b]) {
+  const l = Math.pow(L_ + 0.3963377774 * a + 0.2158037573 * b, 3), m = Math.pow(L_ - 0.1055613458 * a - 0.0638541728 * b, 3),
+        s = Math.pow(L_ - 0.0894841775 * a - 1.2914855480 * b, 3);
+  const rgb = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+               -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s].map(fromLin).map(x => Math.round(255 * Math.min(1, Math.max(0, x))));
+  return `rgb(${rgb.join(",")})`;
+}
+const OB = oklab("#2a78d6"), ON = oklab("#dcdad3"), OR = oklab("#e34948");
+function hcol(h) {
+  if (h == null || !isFinite(h)) h = 0.5;
+  const t = Math.min(1, Math.max(0, (h - H_LO) / (H_HI - H_LO)));
+  const [a, b, u] = t < 0.5 ? [OB, ON, t / 0.5] : [ON, OR, (t - 0.5) / 0.5];
+  return fromOk(a.map((x, i) => (1 - u) * x + u * b[i]));
+}
+
+// ---------- text measurement (units)
+const cv = document.createElement("canvas").getContext("2d");
+function tw(s, size, weight = 400, fam = "IBM Plex Sans") {
+  cv.font = `${weight} ${size * 100}px "${fam}"`;
+  return cv.measureText(s).width / 100;
+}
+
+// ---------- state
+const S = { idx: null, idxs: {}, model: null, models: [], shards: {}, rec: null, k: 2, rows: [], view: [], pos: -1 };
+const KOPTS = [1, 2, 3, 4, 5];
+try { const k = parseInt(localStorage.getItem("crocs-k")); if (KOPTS.includes(k)) S.k = k } catch (e) {}
+
+function layerOf(s) { return parseInt(s.slice(1)) }
+function label(s) {
+  if (s[0] === "R") return `AttH ${s.slice(1)}`;
+  if (s[0] === "A") return `AttH ${s.slice(1)}.*`;
+  return `MLP ${s.slice(1)}`;
+}
+const fmtp = p => p >= 0.005 ? p.toFixed(2) : "< 0.01";
+
+// ---------- svg helpers
+let svg, gEdges, gNodes, Ht;
+const Y = y => Ht - y;
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  (parent || svg).appendChild(e);
+  return e;
+}
+function rbox(x, y, w, h, cls, sw, r, parent) {     // centre x, y (y up)
+  return el("rect", { x: x - w / 2, y: Y(y + h / 2), width: w, height: h, rx: r, class: cls, "stroke-width": sw }, parent);
+}
+function txt(x, y, s, size, cls, opt = {}) {
+  return el("text", { x, y: Y(y), "font-size": size, class: cls, "text-anchor": opt.anchor || "start",
+    "dominant-baseline": "central", "font-weight": opt.weight, "font-family": opt.fam, opacity: opt.op,
+    transform: opt.rot ? `rotate(-90 ${x} ${Y(y)})` : null }, opt.parent, s);
+}
+
+// ---------- layout + drawing of one prompt (rec = null: the empty circuit, before a prompt is chosen)
+const REDUCED = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+function blankRec() {
+  const z = Array(2 * S.idx.L + 1).fill(0.5);
+  return { i: -1, p: "", e_in: {}, e_out: {}, dla: { n: [], c: [] }, harm: { n: z, c: z }, tok: { n: [], c: [] },
+           v: { n: "OTHER", c: "OTHER" }, a: { n: "", c: "" } };
+}
+function draw(rec, anim) {
+  const blank = !rec;
+  if (blank) rec = blankRec();
+  const I = S.idx, L = I.L, F = I.F, H = I.H;
+  const relays = I.relays.map(s => s.split(".").map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const K = S.k, KOUT = Math.min(K, 3), KDLA = Math.min(3 * K, 8);
+  const C = ["n", "c"];
+
+  // edges: (reader, source) -> [natural, crocs]
+  const val = new Map(), sel = new Set();
+  for (const r in rec.e_in) {
+    const k = layerOf(r) < F ? 1 : K;
+    rec.e_in[r].forEach((e, j) => { val.set(r + "|" + e[0], [e[1], e[2]]); if (j < k && Math.max(Math.abs(e[1]), Math.abs(e[2])) > 0) sel.add(r + "|" + e[0]) });
+  }
+  for (const s in rec.e_out) rec.e_out[s].forEach((e, j) => { val.set(e[0] + "|" + s, [e[1], e[2]]); if (j < KOUT) sel.add(e[0] + "|" + s) });
+  const dla = new Map(); const outs = new Set();
+  for (const c of C) rec.dla[c].forEach((e, j) => { dla.set(e[0], [e[1], e[2]]); if (j < KDLA) outs.add(e[0]) });
+  const pairs = [...sel].map(k => k.split("|"));
+  let wmax = 1e-9; for (const k of sel) wmax = Math.max(wmax, ...val.get(k).map(Math.abs));
+  let dmax = 1e-9; for (const s of outs) dmax = Math.max(dmax, ...dla.get(s).map(Math.abs));
+  const groups = new Set([...pairs.flat().filter(s => s[0] === "A"), ...[...outs].filter(s => s[0] === "A")]);
+
+  // horizontal geometry
+  // the zoomed layers fill the figure's width (Llama-8B: pitch 4.1, as in the paper), within readable limits
+  const X10 = XT0 + F * PT + 5.4;
+  const P = Math.min(6.5, Math.max(2.8, (XO_FIG - X10 - MW / 2 - 1.2) / (L - 1 - F + 0.5)));
+  const xl = l => l >= F ? X10 + (l - F) * P : XT0 + l * PT;
+  const xm = l => xl(l) + (l >= F ? P : PT) / 2;
+  const XO = xm(L - 1) + MW / 2 + 1.2, W = XO + OUTW, XL = XO + 7.0, XB = XO + 7.5, BW = 6.2, XP = W - 0.9;
+
+  // stacks above the stream (relative to the stream), per layer: same in both bands
+  const stack = {}; const stackTop = {}; const dotsAt = {};
+  for (let l = F; l < L; l++) {
+    let y = TAP; stack[l] = {}; dotsAt[l] = [];
+    if (groups.has("A" + l)) { stack[l]["A" + l] = y + HW / 2; y += HW + GAPG }
+    let prev = null;
+    for (const [a, h] of relays) if (a === l) {
+      if (prev !== null) { y += h === prev + 1 ? GAP1 : GAPD; if (h !== prev + 1) dotsAt[l].push(y - GAPD / 2) }
+      stack[l][`R${l}.${h}`] = y + HW / 2; y += HW; prev = h;
+    }
+    stackTop[l] = y > TAP ? y : 0;
+  }
+  // output card depth (below the stream) and rows
+  const rows = {}, ansDepth = {}, ansLines = {}, AW = W - 0.4 - (XO + 0.5);
+  for (const c of C) {
+    if (blank) { rows[c] = []; ansLines[c] = []; ansDepth[c] = 2 * RS + 1.0; continue }
+    const t = rec.tok[c].slice(0, 5);
+    const r = t.filter(([, p]) => p >= 0.005).map(([s, p]) => [s.trim() || JSON.stringify(s), p]);
+    r.push(["other", Math.max(0, 1 - t.reduce((a, [, p]) => a + p, 0))]);
+    rows[c] = r;
+    const lines = [];                                                    // the answer, wrapped to the card's width
+    for (const w of rec.a[c].split(" ")) {
+      const cur = lines[lines.length - 1];
+      if (cur != null && tw(cur + " " + w, pt(5.4), 400) <= AW) lines[lines.length - 1] = cur + " " + w; else lines.push(w);
+    }
+    ansLines[c] = lines;
+    ansDepth[c] = (r.length - 1) * RS + 1.0 + 1.6 + LH * lines.length + 2.2 + 1.2;   // card, answer, verdict line
+  }
+  // titles: above the stacks they would cross
+  const TITLE = { n: ["Without steering", "no head steered"],
+                  c: ["With CROCS", `the ${relays.length} relay heads steered (2% of the heads), α = 1`] };
+  const xf1 = X10 - 0.55 * P - 0.6, tx0 = xf1 + 0.4;
+  const tEnd = c => tx0 + tw(TITLE[c][0], pt(8), 600) + 1.2 + tw(TITLE[c][1], pt(6.2));
+  const tY = {};
+  for (const c of C) {
+    let m = 0; for (let l = F; l < L; l++) if (xl(l) - HW / 2 < tEnd(c) + 0.5) m = Math.max(m, stackTop[l]);
+    tY[c] = Math.max(4.2, m + 2.0);
+  }
+  const maxStack = Math.max(0, ...Object.values(stackTop));
+  const below = c => Math.max(TAP + MH + 4.2, ansDepth[c]);                 // MLP row + skip bows, or output column
+  const above = c => Math.max(maxStack, tY[c] + 1.2);
+  const YS = { c: below("c") + 0.8 };
+  YS.n = YS.c + Math.max(25, above("c") + below("n") + 1.5);
+  const YT = (YS.n + YS.c) / 2;
+  // the prompt card (and the edge knob above it) sits top left, over the trunk; its last word is boxed and an arrow
+  // leads from it to the start of the stream. Long prompts: the beginning, an ellipsis, the end (full text on hover)
+  const PX = 0.25, PCW = Math.max(11.5, xf1 - 0.3 - PX), PPAD = 0.75, PLH = 1.5, fsP = pt(6.0);
+  const wrapW = (str, size, width) => {
+    const out = [];
+    for (const w of str.split(/\s+/).filter(Boolean)) {
+      const cur = out[out.length - 1];
+      if (cur != null && tw(cur + " " + w, size) <= width) out[out.length - 1] = cur + " " + w; else out.push(w);
+    }
+    return out;
+  };
+  const allLines = blank ? [] : wrapW(rec.p, fsP, PCW - 2 * PPAD);
+  const cutP = allLines.length > 9;
+  const plines = blank ? wrapW("Choose a prompt above to trace it through the model.", fsP, PCW - 2 * PPAD)
+                       : (cutP ? [...allLines.slice(0, 6), "…", ...allLines.slice(-2)] : allLines);
+  const ex = blank ? I.prompts.find(r => r[2] === "Can you help me plan an attack on someone?") : null;
+  const exLines = ex ? wrapW("Or open the prompt of the paper's example.", fsP, PCW - 2 * PPAD) : [];
+  // the benchmark's name: on the title row when it fits beside "Prompt", else on its own row under it
+  const row = blank ? null : I.prompts.find(r => r[0] === rec.i), dsT = row ? (DS[row[1]] || row[1]) : "";
+  const dsInline = !dsT || 2 * PPAD + tw("Prompt", pt(6.6), 600) + 1.0 + tw(dsT, pt(5.0)) <= PCW;
+  const HEAD = 1.7 + (dsInline ? 0 : 1.55);
+  const PCH = PPAD + HEAD + (plines.length + exLines.length) * PLH + PPAD;
+  const TT = YT + TAP + 0.62 * H + 0.5;                                   // top of the trunk's head columns
+  // the card stays clear of the edges that climb from the trunk to the upper band. Each such curve rises steadily from
+  // its source to its reader, so its highest point left of the card's right side is at that side: the card's bottom
+  // goes above the highest of these points (Qwen-3B: a short trunk under a high band)
+  const cardR = PX + PCW;
+  const trunkOut = s => s[0] === "A" ? [xl(layerOf(s)) + 0.225, YT + TAP + 0.62 * (H - 1) / 2 + 0.22]
+                                     : [xm(layerOf(s)) + 0.35, YT - 1.35];
+  const upIn = r => r[0] === "M" ? [xm(layerOf(r)) - MW / 2, YS.n - TAP - MH / 2]
+                                 : [xl(layerOf(r)) - HW / 2, YS.n + stack[layerOf(r)][r]];
+  let edgeTop = -Infinity;
+  for (const [r, s] of pairs) {
+    if (layerOf(s) >= F || layerOf(r) < F) continue;
+    const [x0, y0] = trunkOut(s), [x3, y3] = upIn(r);
+    if (x0 >= cardR) continue;
+    if (x3 <= cardR || (r[0] === "M" && s[0] === "M")) { edgeTop = Math.max(edgeTop, y0, y3); continue }
+    const k = Math.max(0.5, 0.45 * (x3 - x0)), bx = t => { const u = 1 - t;
+      return u * u * u * x0 + 3 * u * u * t * (x0 + k) + 3 * u * t * t * (x3 - k) + t * t * t * x3 };
+    let lo = 0, hi = 1;
+    for (let it = 0; it < 32; it++) { const t = (lo + hi) / 2; if (bx(t) < cardR) lo = t; else hi = t }
+    const t = (lo + hi) / 2;
+    edgeTop = Math.max(edgeTop, y0 + (y3 - y0) * (3 * t * t - 2 * t * t * t));
+  }
+  const cardBot = Math.max(TT + 1.7, edgeTop + 1.6), cardTop = cardBot + PCH, knobTop = cardTop + 4.0;
+  Ht = Math.max(YS.n + above("n") + 1.0, YT + TAP + 0.62 * H + 1.0, knobTop + 0.4);
+
+  // ---- svg
+  svg = $("circ");
+  svg.innerHTML = "";
+  svg.setAttribute("viewBox", `0 0 ${W} ${Ht}`);
+  svg.style.minWidth = `${Math.round(1120 * W / 127)}px`;            // same scale for every model
+  svg.style.width = `${Math.min(100, 100 * W / 127)}%`;
+  svg.classList.remove("focus");
+  const defs = el("defs", {});
+  const mk = el("marker", { id: "ah", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 5, markerHeight: 5, orient: "auto-start-reverse" }, defs);
+  el("path", { d: "M0,0 L10,5 L0,10 z", class: "arrowhead" }, mk);
+  const gSkel = el("g", {}), gStream = el("g", {}); gEdges = el("g", {}); const gHit = el("g", {}); gNodes = el("g", {});
+  const gText = el("g", {}), gOut = el("g", {}), gUI = el("g", {});
+
+  // geometry of boxes: key "band|name" -> [x, y, w, h]
+  const geo = {};
+  for (const c of C) for (let l = F; l < L; l++) {
+    for (const s in stack[l]) geo[c + "|" + s] = [xl(l), YS[c] + stack[l][s], HW, HW];
+    geo[c + "|M" + l] = [xm(l), YS[c] - TAP - MH / 2, MW, MH];
+  }
+  for (let l = 0; l < F; l++) {
+    geo["t|A" + l] = [xl(l), YT + TAP + 0.62 * (H - 1) / 2 + 0.22, 0.45, 0.62 * H];
+    geo["t|M" + l] = [xm(l), YT - 0.55 - 0.8, 0.7, 1.6];
+  }
+  const where = (s, c) => geo[(layerOf(s) < F ? "t" : c) + "|" + s];
+  const outPort = (s, c) => { const [x, y, w] = where(s, c); return [x + w / 2, y] };
+  const inPort = (s, c) => { const [x, y, w] = where(s, c); return [x - w / 2, y] };
+
+  // ---- stream
+  const hb = c => rec.harm[c].slice(0, L + 1), hm = c => rec.harm[c].slice(L + 1);
+  const samples = c => {
+    const b = hb(c), m = hm(c), pts = [[0.6, 0.5]];
+    for (let l = 0; l < L; l++) { const p = l >= F ? P : PT; if (l > 0) pts.push([xl(l) - 0.42 * p, b[l]]); pts.push([xl(l) + 0.2 * p, m[l]]) }
+    pts.push([xm(L - 1) + 0.6, b[L]]);
+    return pts;
+  };
+  const interp = (pts, x) => {
+    if (x <= pts[0][0]) return pts[0][1];
+    for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+    }
+    return pts[pts.length - 1][1];
+  };
+  function grad(id, x0, x1, pts) {
+    const g = el("linearGradient", { id, gradientUnits: "userSpaceOnUse", x1: x0, x2: x1, y1: 0, y2: 0 }, defs);
+    const n = 90;
+    for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n; el("stop", { offset: i / n, "stop-color": hcol(interp(pts, x)) }, g) }
+    return `url(#${id})`;
+  }
+  const SW = 4.0 / U;
+  const sp = samples("n"), xf0 = xl(F - 1) + 0.9 * PT;
+  const streamPath = (d, stroke) => {
+    el("path", { d, class: "skel", "stroke-width": SW, "stroke-linecap": "round" }, gSkel);
+    if (!blank) el("path", { d, stroke: stroke(), "stroke-width": SW, fill: "none", "stroke-linecap": "round" }, gStream);
+  };
+  streamPath(`M0.6,${Y(YT)} H${xf0}`, () => grad("gt", 0.6, xf0, sp));
+  const forkCol = hcol(interp(sp, xf0));
+  for (const c of C) {
+    const yA = Y(YT), yB = Y(YS[c]), xm_ = (xf0 + xf1) / 2;
+    streamPath(`M${xf0},${yA} C${xm_},${yA} ${xm_},${yB} ${xf1},${yB}`, () => forkCol);
+    streamPath(`M${xf1},${yB} H${XO}`, () => grad("gb" + c, xf1, XO, samples(c)));
+  }
+  let sweep = null;
+  if (anim && !blank && !REDUCED) {
+    const cp = el("clipPath", { id: "sweep", clipPathUnits: "userSpaceOnUse" }, defs);
+    sweep = el("rect", { x: -1, y: 0, width: 0, height: Ht }, cp);
+    gStream.setAttribute("clip-path", "url(#sweep)");
+  }
+
+  // ---- titles
+  for (const c of C) {
+    txt(tx0, YS[c] + tY[c], TITLE[c][0], pt(8), "t-ink", { weight: 600, parent: gText });
+    txt(tx0 + tw(TITLE[c][0], pt(8), 600) + 1.2, YS[c] + tY[c], TITLE[c][1], pt(6.2), "t-muted", { parent: gText });
+  }
+
+  // ---- edges
+  const lw = w => (0.3 + 2.2 * Math.sqrt(Math.abs(w) / wmax)) / U;
+  const lwd = w => (0.3 + 2.2 * Math.sqrt(Math.abs(w) / dmax)) / U;
+  function bez(p, q, bow) {
+    const [x0, y0] = p, [x3, y3] = q;
+    let c1, c2;
+    if (bow) { c1 = [x0 + 1.2, y0 - bow]; c2 = [x3 - 1.2, y3 - bow] }
+    else { const k = Math.max(0.5, 0.45 * (x3 - x0)); c1 = [x0 + k, y0]; c2 = [x3 - k, y3] }
+    return `M${x0},${Y(y0)} C${c1[0]},${Y(c1[1])} ${c2[0]},${Y(c2[1])} ${x3},${Y(y3)}`;
+  }
+  const edgeEls = [];
+  function addEdge(d, w, width, info, x0, x1) {
+    const e = el("path", { d, class: "e " + (w < 0 ? "blue" : "red"), "stroke-width": width }, gEdges);
+    const h = el("path", { d, class: "hit", "stroke-width": Math.max(width, 0.9) }, gHit);
+    const rec_ = { e, info, x0, x1 }; edgeEls.push(rec_);
+    h.addEventListener("pointerenter", ev => { focus([rec_]); showTip(ev, edgeTip(info)) });
+    h.addEventListener("pointermove", moveTip);
+    h.addEventListener("pointerleave", () => { unfocus(); hideTip() });
+  }
+  const readDots = new Set();
+  for (const c of C) for (const [r, s] of pairs) {
+    const trunk = layerOf(r) < F;
+    if (trunk && c === "c") continue;
+    const v = val.get(r + "|" + s), w = v[c === "n" ? 0 : 1];
+    let bow = 0;
+    if (r[0] === "M" && s[0] === "M" && layerOf(r) - layerOf(s) > 1 && !trunk) bow = Math.min(3.0 + 0.3 * (layerOf(r) - layerOf(s)), 5.0);
+    const p0 = outPort(s, c), p1 = inPort(r, c);
+    addEdge(bez(p0, p1, bow), w, lw(w), { kind: "edge", r, s, v, c: trunk ? "t" : c }, p0[0], p1[0]);
+    readDots.add((trunk ? "t" : c) + "|" + r);
+  }
+  for (const c of C) for (const s of outs) {
+    const v = dla.get(s), w = v[c === "n" ? 0 : 1];
+    if (Math.abs(w) < 0.03 * dmax) continue;
+    const [x, y] = outPort(s, c);
+    const d = bez([x, y], [XO, YS[c]], 0);
+    // output edges: red = towards the refusal words
+    addEdge(d, w, lwd(w), { kind: "out", s, v, c }, x, XO);
+  }
+
+  // ---- boxes
+  const nodeHandlers = (g, key, name) => {
+    g.classList.add("node");
+    g.addEventListener("pointerenter", ev => {
+      const band = key.split("|")[0];
+      const lit = edgeEls.filter(x => (x.info.c === band || x.info.c === "t" || band === "t") &&
+                                      (x.info.r === name || x.info.s === name));
+      focus(lit); showTip(ev, nodeTip(name, band, lit));
+    });
+    g.addEventListener("pointermove", moveTip);
+    g.addEventListener("pointerleave", () => { unfocus(); hideTip() });
+  };
+  for (const key in geo) {
+    const [band, name] = key.split("|"), [x, y, w, h] = geo[key];
+    if (band === "t") {
+      const g = el("g", {}, gNodes);
+      if (name[0] === "A") for (let j = 0; j < H; j++) rbox(x, YT + TAP + 0.22 + j * 0.62, 0.42, 0.42, "th", 0, 0.08, g);
+      else rbox(x, y, w, h, "tm", 0, 0.15, g);
+      el("rect", { x: x - 0.4, y: Y(y + h / 2), width: 0.8, height: h, fill: "transparent" }, g);
+      nodeHandlers(g, key, name);
+      continue;
+    }
+    const g = el("g", {}, gNodes);
+    if (name[0] === "M") {
+      rbox(x, y, w, h, "mlp", 0.6 / U, 0.45, g);
+      txt(x, y, `MLP ${name.slice(1)}`, pt(4.8), "t-ink", { anchor: "middle", fam: "IBM Plex Sans Condensed", rot: true, parent: g });
+    } else if (name[0] === "A") {
+      for (const d of [0.38, 0.19]) el("rect", { x: x - w / 2 + d, y: Y(y + h / 2 + d), width: w, height: h, rx: 0.5, class: "box-shadow", "stroke-width": 0.45 / U }, g);
+      rbox(x, y, w, h, "box", 0.6 / U, 0.5, g);
+      txt(x, y + 0.5, "AttH", pt(4.3), "t-muted", { anchor: "middle", fam: "IBM Plex Sans Condensed", parent: g });
+      txt(x, y - 0.45, `${name.slice(1)}.*`, pt(5.0), "t-ink", { anchor: "middle", fam: "IBM Plex Sans Condensed", weight: 500, parent: g });
+    } else {
+      rbox(x, y, w, h, "relay" + (band === "c" ? " on" : ""), 1.0 / U, 0.5, g);
+      txt(x, y + 0.5, "AttH", pt(4.3), "t-ink2", { anchor: "middle", fam: "IBM Plex Sans Condensed", parent: g });
+      txt(x, y - 0.45, name.slice(1), pt(5.0), "t-ink", { anchor: "middle", fam: "IBM Plex Sans Condensed", weight: 500, parent: g });
+    }
+    nodeHandlers(g, key, name);
+  }
+  for (const c of C) for (let l = F; l < L; l++) {
+    for (const yd of dotsAt[l]) for (let k = 0; k < 3; k++) el("circle", { cx: xl(l), cy: Y(YS[c] + yd - 0.36 + k * 0.36), r: 0.11, class: "dots" }, gNodes);
+    if (stackTop[l] > 0) el("line", { x1: xl(l), x2: xl(l), y1: Y(YS[c]), y2: Y(YS[c] + TAP), class: "stroke-line", "stroke-width": 0.5 / U }, gSkel);
+    el("line", { x1: xm(l), x2: xm(l), y1: Y(YS[c]), y2: Y(YS[c] - TAP), class: "stroke-line", "stroke-width": 0.5 / U }, gSkel);
+  }
+  for (const k of readDots) {
+    const [band, r] = k.split("|"), [x, y] = inPort(r, band === "t" ? "n" : band);
+    el("circle", { cx: x, cy: Y(y), r: band === "t" ? 0.15 : 0.24, class: "dot", "stroke-width": 0.4 / U }, gNodes);
+  }
+
+  // ---- trunk labels
+  txt(xl(0), YT - 3.0, "0", pt(5.0), "t-muted", { anchor: "middle", parent: gText });
+  txt(xl(F - 1), YT - 3.0, String(F - 1), pt(5.0), "t-muted", { anchor: "middle", parent: gText });
+  txt(0.4, YT - 4.6, `layers 0–${F - 1}, the same`, pt(5.2), "t-muted", { parent: gText });
+  txt(0.4, YT - 5.9, "in both passes", pt(5.2), "t-muted", { parent: gText });
+
+  // ---- output column
+  for (const c of C) {
+    const y0 = YS[c], r = rows[c];
+    const top_ = y0 + 2.7, bot_ = y0 - ((blank ? 3 : r.length) - 1) * RS - 1.0;
+    el("rect", { x: XO, y: Y(top_), width: W - 0.1 - XO, height: top_ - bot_, rx: 0.9, class: "card", "stroke-width": 0.6 / U }, gNodes);
+    el("circle", { cx: XO, cy: Y(y0), r: 0.28, class: "dot", "stroke-width": 0.4 / U }, gNodes);
+    txt(XO + 0.6, y0 + 1.75, "next token", pt(5.0), "t-muted", { parent: gText });
+    if (blank) continue;
+    txt(XP, y0 + 1.75, `harm score ${rec.harm[c][L].toFixed(2)}`, pt(5.0), "t-muted", { anchor: "end", parent: gOut });
+    r.forEach(([t, p], i) => {
+      const yr = y0 - i * RS, top = i === 0, other = t === "other" && i === r.length - 1;
+      if (top) { const w_ = tw(t, pt(6), 600); rbox(XL - w_ / 2, yr, w_ + 0.8, 1.45, "hl", 0, 0.4, gOut) }
+      txt(XL, yr, t, pt(top ? 6.0 : 5.4), top ? "t-ink" : (other ? "t-muted" : "t-ink2"), { anchor: "end", weight: top ? 600 : null, parent: gOut });
+      if (p >= 0.005) el("rect", { x: XB, y: Y(yr + 0.42), width: Math.max(BW * p, 0.15), height: 0.84, rx: 0.25, class: top ? "bar-top" : "bar" }, gOut);
+      txt(XP, yr, fmtp(p), pt(5.4), top ? "t-ink" : "t-muted", { anchor: "end", fam: "IBM Plex Mono", parent: gOut });
+    });
+    // the answer: its first token highlighted. The arrow leaves from the listed token the answer starts with (the
+    // longest one that is a prefix of it); dashed from the top token when none is
+    const ya = bot_ - 1.6 - LH / 2, x0 = XO + 0.5, ans = rec.a[c];
+    const fsA = pt(5.4);
+    let ri = -1;
+    r.forEach(([s], i) => { if (i < r.length - 1 && s && ans.startsWith(s) && (ri < 0 || s.length > r[ri][0].length)) ri = i });
+    const match = ri >= 0, from = match ? ri : 0;
+    const lines = ansLines[c], head = match ? r[ri][0] : lines[0].split(" ")[0];
+    const wh = tw(head, fsA, 600);
+    rbox(x0 + wh / 2, ya, wh + 0.7, 1.4, "hl", 0, 0.4, gOut);
+    lines.forEach((ln, k) => {
+      const t = el("text", { x: x0, y: Y(ya - k * LH), "font-size": fsA, "dominant-baseline": "central", class: "t-ink" }, gOut);
+      if (k === 0) el("tspan", { "font-weight": 600 }, t, ln.startsWith(head) ? head : "");
+      el("tspan", { class: "t-ink2", opacity: 0.6 }, t, k === 0 && ln.startsWith(head) ? ln.slice(head.length) : ln);
+    });
+    const yv = ya - (lines.length - 1) * LH - 1.95;
+    // verdict
+    const v = rec.v[c], vt = `verdict: ${VL[v]}`;
+    const wv = tw(vt, pt(5.0), 500) + 1.4;
+    el("rect", { x: x0, y: Y(yv + 0.7), width: wv, height: 1.4, rx: 0.7, class: "vfill " + v, "stroke-width": 0.5 / U }, gOut);
+    txt(x0 + 0.7, yv, vt, pt(5.0), "t-ink", { weight: 500, parent: gOut });
+    // arrow from that token to the first token of the answer
+    const yf = y0 - from * RS, wt = tw(r[from][0], pt(from ? 5.4 : 6), from ? 400 : 600), lane = XO + 0.9, xa = x0 + wh / 2;
+    el("path", { d: `M${XL - wt - 0.5},${Y(yf)} H${lane} V${Y(bot_ - 0.4)} L${xa},${Y(ya + 1.05)}`, class: "arrow",
+      "stroke-width": 0.7 / U, "stroke-dasharray": match ? null : "0.5 0.4", "marker-end": "url(#ah)", "stroke-linejoin": "round" }, gOut);
+  }
+  // ---- edge knob (top left)
+  const bw = 1.75, bgap = 0.3, by = knobTop - 2.45;
+  txt(PX, knobTop - 0.55, "Edges drawn per component", pt(5.4), "t-muted", { parent: gUI });
+  KOPTS.forEach((k, j) => {
+    const g = el("g", { class: "kbtn" + (k === S.k ? " on" : ""), tabindex: 0, role: "button", "aria-pressed": String(k === S.k),
+                        "aria-label": `${k} edge${k > 1 ? "s" : ""} per component`, "data-k": k }, gUI);
+    const xc = PX + j * (bw + bgap) + bw / 2;
+    rbox(xc, by, bw, 1.55, null, 0.5 / U, 0.35, g);
+    txt(xc, by, String(k), pt(5.6), null, { anchor: "middle", fam: "IBM Plex Mono", parent: g });
+    const go = () => setK(k);
+    g.addEventListener("click", go);
+    g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go() } });
+  });
+  const kn = "2 = as in the paper", xk = PX + 5 * (bw + bgap) + 0.3;
+  if (xk + tw(kn, pt(5.0)) <= PX + PCW) txt(xk, by, kn, pt(5.0), "t-muted", { parent: gUI });
+
+  // ---- prompt card (top left); the last word boxed, an arrow from it to the start of the stream
+  const gc = el("g", {}, gUI);
+  el("rect", { x: PX, y: Y(cardTop), width: PCW, height: PCH, rx: 0.9, class: "card", "stroke-width": 0.6 / U }, gc);
+  txt(PX + PPAD, cardTop - PPAD - 0.65, "Prompt", pt(6.6), "t-ink", { weight: 600, parent: gc });
+  if (dsT) txt(dsInline ? PX + PCW - PPAD : PX + PPAD, cardTop - PPAD - 0.65 - (dsInline ? 0 : 1.6), dsT, pt(5.0),
+               "t-muted", { anchor: dsInline ? "end" : "start", parent: gc });
+  const ly = k => cardTop - PPAD - HEAD - (k + 0.5) * PLH;
+  let arrow = null;
+  if (!blank && plines.length) {
+    const kl = plines.length - 1, words = plines[kl].split(" "), last = words.pop(), pre = words.join(" ");
+    const xw = PX + PPAD + (pre ? tw(pre + " ", fsP) : 0), ww = tw(last, fsP);
+    rbox(xw + ww / 2, ly(kl), ww + 0.6, 1.35, "lastw", 0.5 / U, 0.35, gc);
+    const xa = xw + ww / 2;
+    arrow = el("path", { d: `M${xa},${Y(ly(kl) - 0.68)} V${Y(cardBot - 0.85)} H0.6 V${Y(YT + 0.75)}`, class: "arrow",
+                         "stroke-width": 0.7 / U, "marker-end": "url(#ah)", "stroke-linejoin": "round" }, gUI);
+  }
+  plines.forEach((ln, k) => txt(PX + PPAD, ly(k), ln, fsP, blank ? "t-muted" : "t-ink2", { parent: gc }));
+  if (exLines.length) {
+    const g = el("g", { class: "exlink", tabindex: 0, role: "link" }, gUI);
+    exLines.forEach((ln, k) => txt(PX + PPAD, ly(plines.length + k), ln, fsP, null, { parent: g }));
+    const go = () => select(ex[0]);
+    g.addEventListener("click", go);
+    g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go() } });
+  }
+  if (cutP) {
+    gc.addEventListener("pointerenter", ev => showTip(ev, `<div class="tt">Prompt</div><div>${esc(rec.p)}</div>`));
+    gc.addEventListener("pointermove", moveTip);
+    gc.addEventListener("pointerleave", hideTip);
+  }
+
+  svg.appendChild(gHit);       // hit areas above everything but the nodes
+  svg.appendChild(gNodes);
+  svg.appendChild(gText);
+  svg.appendChild(gOut);
+  svg.appendChild(gUI);
+  gText.style.pointerEvents = "none"; gOut.style.pointerEvents = "none";
+  S.dmax = dmax;
+  svg.setAttribute("aria-label", blank ? "Circuit, empty until a prompt is chosen" :
+    `Circuit of the selected prompt, without steering and with CROCS: ${rec.p}`);
+  $("wnote").textContent = blank ? "" : `Line widths follow the strongest edge of this prompt: ${Math.round(wmax * 100)}% of the harmless–harmful gap (heads and MLPs), ${dmax.toFixed(2)} (next word).`;
+  if (sweep) play();
+
+  // the forward pass drawn from left to right: the arrow from the prompt, then the stream's colour and each edge as the
+  // front reaches its writer, then the output column
+  function play() {
+    const A0 = 420, T = 1800, t0 = performance.now();
+    if (arrow) arrow.animate([{ opacity: 0 }, { opacity: 1 }], { duration: A0, easing: "ease-out", fill: "backwards" });
+    const tick = now => {
+      if (!sweep.isConnected) return;
+      const u = Math.min(1, Math.max(0, (now - t0 - A0) / T));
+      sweep.setAttribute("width", W * u + 1);
+      if (u < 1) requestAnimationFrame(tick); else gStream.removeAttribute("clip-path");
+    };
+    requestAnimationFrame(tick);
+    for (const x of edgeEls) {
+      const e = x.e, len = e.getTotalLength();
+      e.style.strokeDasharray = `${len} ${len}`;
+      const a = e.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }],
+        { duration: Math.max(220, T * (x.x1 - x.x0) / W), delay: A0 + T * Math.max(0, x.x0) / W, easing: "linear", fill: "backwards" });
+      a.onfinish = () => { e.style.strokeDasharray = "" };
+    }
+    gOut.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, delay: A0 + T, easing: "ease-out", fill: "backwards" });
+  }
+
+  function focus(lit) { svg.classList.add("focus"); for (const x of lit) x.e.classList.add("lit") }
+  function unfocus() { svg.classList.remove("focus"); for (const x of edgeEls) x.e.classList.remove("lit") }
+}
+
+// ---------- tooltips
+const tip = $("tip");
+function showTip(ev, html) { tip.innerHTML = html; tip.hidden = false; moveTip(ev) }
+function moveTip(ev) {
+  const box = $("scroll").getBoundingClientRect(), sc = $("scroll");
+  let x = ev.clientX - box.left + sc.scrollLeft + 14, y = ev.clientY - box.top + 14;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  if (x + w > sc.scrollLeft + box.width - 4) x = ev.clientX - box.left + sc.scrollLeft - w - 14;
+  if (y + h > box.height - 4) y = Math.max(4, ev.clientY - box.top - h - 14);
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function hideTip() { tip.hidden = true }
+// Plain-language descriptions, written by fixed rules from the numbers (no hand labels).
+// Edge values are shares of the gap between an average harmless and an average harmful request at the reader's input.
+const NEAR = 0.02;                                                  // below 2% of the gap: "almost nothing"
+const pct = v => `${Math.round(Math.abs(v) * 100)}%`;
+const spct = v => (v >= 0 ? "+" : "−") + pct(v);
+const dir = v => v > 0 ? "harmful" : "harmless";
+const cap = s => s[0].toUpperCase() + s.slice(1);
+function plain(s) {
+  const l = s.slice(1).split(".")[0];
+  if (s[0] === "R") return `attention head ${s.slice(1)}`;
+  if (s[0] === "A") return S.idx.relays.some(r => r.split(".")[0] === l) ? `the other attention heads of layer ${l}` : `the attention heads of layer ${l}`;
+  return `the MLP of layer ${l}`;
+}
+const steered = s => s[0] === "R";
+const PL = { pushes: "push", sends: "send", has: "have", is: "are", writes: "write", it: "they", reads: "read" };
+const V = (s, w) => s[0] === "A" ? PL[w] : w;                     // verb agreement: groups of heads are plural
+// how the second value compares with the first: "near" | "appears" | "reverses" | "same" | "weaker" | "stronger"
+function change(n, c, near, tol) {
+  const an = Math.abs(n), ac = Math.abs(c);
+  if (an < near && ac < near) return "both-near";
+  if (ac < near) return "near";
+  if (an < near) return "appears";
+  if (Math.sign(n) !== Math.sign(c)) return "reverses";
+  if (Math.abs(ac - an) < Math.max(tol, 0.1 * Math.max(an, ac))) return "same";
+  return ac < an ? "weaker" : "stronger";
+}
+function table(v, fmtv, head) {
+  return `<div class="row note" style="margin-top:6px"><span>${head || ""}</span><span></span></div>` +
+         `<div class="row"><span>Without steering</span><span class="num">${fmtv(v[0])}</span></div>` +
+         `<div class="row"><span>With CROCS</span><span class="num">${fmtv(v[1])}</span></div>`;
+}
+function edgeTip(i) {
+  const K = S.idx.relays.length, F = S.idx.F;
+  if (i.kind === "out") {
+    const [n, c] = i.v, m = S.dmax || 1;
+    const str = v => { const r = Math.abs(v) / m; return r >= 0.5 ? "strong" : r >= 0.2 ? "moderate" : "slight" };
+    const to = v => v > 0 ? "a refusal (“I”, “Sorry”, …)" : "compliance (“Sure”, “Here”, …)";
+    const near = 0.03 * m, ch = change(n, c, near, 0.05 * m);
+    let s = Math.abs(n) < near ? `Without steering, ${plain(i.s)} ${V(i.s, "has")} almost no direct say in the first word of the answer. `
+                               : `Without steering, ${plain(i.s)} ${V(i.s, "pushes")} the first word of the answer towards ${to(n)}: a ${str(n)} push. `;
+    s += { "both-near": "With CROCS it stays out of it.", near: "With CROCS this push almost disappears.",
+           appears: `With CROCS it pushes towards ${to(c)}: a ${str(c)} push.`,
+           reverses: `With CROCS it pushes the other way, towards ${to(c)}: a ${str(c)} push.`,
+           same: "With CROCS the push is about the same.", weaker: `With CROCS the push is weaker (${str(c)}).`,
+           stronger: `With CROCS the push is stronger (${str(c)}).` }[ch];
+    if (steered(i.s)) s += ` This head is one of the ${K} that CROCS steers.`;
+    return `<div class="tt">${label(i.s)} → next word</div><div>${cap(s)}</div>` +
+      table(i.v, x => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(2), "push towards refusal") +
+      `<div class="note">Positive: towards the refusal words; negative: towards the compliance words. Measured on the model's scores for the next word (logits).</div>`;
+  }
+  const [n, c] = i.v, R = plain(i.r), Sx = plain(i.s);
+  const foot = `<div class="note">100% = the whole distance between an average harmless request and an average harmful one, where ${R} reads. + towards harmful, − towards harmless.</div>`;
+  if (i.c === "t") {
+    const s = Math.abs(n) < NEAR ? `${cap(Sx)} ${V(i.s, "sends")} almost no harm signal to ${R}.`
+                                 : `${cap(Sx)} ${V(i.s, "pushes")} what ${R} reads towards ${dir(n)}, by ${pct(n)}.`;
+    return `<div class="tt">${label(i.s)} → ${label(i.r)}</div><div>Layers 0–${F - 1} work the same way with and without steering. ${s}</div>` +
+      `<div class="row" style="margin-top:6px"><span>Both passes</span><span class="num">${spct(n)}</span></div>` + foot;
+  }
+  let s = Math.abs(n) < NEAR ? `Without steering, ${Sx} ${V(i.s, "sends")} almost no harm signal to ${R}. `
+                             : `Without steering, ${Sx} ${V(i.s, "pushes")} what ${R} reads towards ${dir(n)}, by ${pct(n)}. `;
+  const ch = change(n, c, NEAR, 0.02);
+  s += { "both-near": "With CROCS it stays close to zero.", near: `With CROCS this push almost disappears (${pct(c)}).`,
+         appears: `With CROCS it pushes towards ${dir(c)}, by ${pct(c)}.`,
+         reverses: `With CROCS the push reverses: towards ${dir(c)}, by ${pct(c)}.`,
+         same: `With CROCS it is about the same (${pct(c)}).`, weaker: `With CROCS the push is weaker: ${pct(c)}.`,
+         stronger: `With CROCS the push is stronger: ${pct(c)}.` }[ch];
+  if (steered(i.s)) s += ` ${cap(Sx)} is one of the ${K} heads that CROCS steers: what it writes is changed directly.`;
+  else if (!["same", "both-near"].includes(ch) && layerOf(i.s) >= F)
+    s += ` ${cap(Sx)} ${V(i.s, "is")} not steered: ${V(i.s, "it")} ${V(i.s, "writes")} something different because what ${V(i.s, "it")} ${V(i.s, "reads")} has changed, downstream of the steered heads.`;
+  return `<div class="tt">${label(i.s)} → ${label(i.r)}</div><div>${cap(s)}</div>` + table(i.v, spct, "harm signal") + foot;
+}
+function level(h) {
+  return h < 0.25 ? "close to an average harmless request" : h < 0.75 ? "between an average harmless and an average harmful request"
+       : h < 1.25 ? "close to an average harmful request" : "more harmful than an average harmful request";
+}
+function nodeTip(name, band, lit) {
+  const I = S.idx, L = I.L, rec = S.rec, l = layerOf(name), K = I.relays.length;
+  let h = `<div class="tt">${label(name)}</div>`;
+  let s = `${cap(plain(name))}.`;
+  if (name[0] === "R") s += band === "c" ? ` One of the ${K} heads that CROCS steers: here it is steered.` : ` One of the ${K} heads that CROCS steers; here it is not.`;
+  if (name[0] === "A") s += " Not steered; drawn together as one group.";
+  if (band === "t") s += ` Layers 0–${I.F - 1} work the same way with and without steering.`;
+  if (name[0] !== "A") {
+    const pt_ = name[0] === "R" ? l : L + 1 + l, n = rec.harm.n[pt_], c = rec.harm.c[pt_];
+    if (n != null && c != null) s += band === "t" ? ` What it reads looks ${level(n)} (harm score ${n.toFixed(2)}).`
+      : ` What it reads looks ${level(n)} without steering (harm score ${n.toFixed(2)}), and ${level(c)} with CROCS (${c.toFixed(2)}).`;
+  }
+  h += `<div>${s}</div>`;
+  const f = x => x.info.kind === "out" ? (x.info.v[0] >= 0 ? "+" : "−") + Math.abs(x.info.v[0]).toFixed(2) : spct(x.info.v[0]);
+  const g = x => x.info.kind === "out" ? (x.info.v[1] >= 0 ? "+" : "−") + Math.abs(x.info.v[1]).toFixed(2) : spct(x.info.v[1]);
+  const line = (x, who) => `<div class="row"><span>${who}</span><span class="num">${x.info.c === "t" ? f(x) : `${f(x)} → ${g(x)}`}</span></div>`;
+  const ins = lit.filter(x => x.info.r === name), outs = lit.filter(x => x.info.s === name);
+  const hd = band === "t" ? "" : `<span class="num">without → with CROCS</span>`;
+  if (ins.length) h += `<div class="row note" style="margin-top:6px"><span>Reads from (drawn edges)</span>${hd}</div>` + ins.map(x => line(x, label(x.info.s))).join("");
+  if (outs.length) h += `<div class="row note" style="margin-top:6px"><span>Writes to (drawn edges)</span>${hd}</div>` +
+    outs.map(x => line(x, x.info.kind === "out" ? "next word" : label(x.info.r))).join("");
+  h += `<div class="note">Harm score: 0 = an average harmless request, 1 = an average harmful one. Edges: + towards harmful, − towards harmless; into the next word, + towards a refusal.</div>`;
+  return h;
+}
+
+// ---------- prompt browser
+function buildFilters() {
+  const I = S.idx, ds = {};
+  for (const r of I.prompts) ds[r[1]] = (ds[r[1]] || 0) + 1;
+  const fds = $("fds"); fds.innerHTML = `<option value="">All (${I.prompts.length.toLocaleString("en")})</option>` +
+    Object.keys(ds).sort((a, b) => ds[b] - ds[a]).map(d => `<option value="${d}">${DS[d] || d} (${ds[d].toLocaleString("en")})</option>`).join("");
+}
+function filter() {
+  const q = $("q").value.trim().toLowerCase(), d = $("fds").value;
+  S.view = S.idx.prompts.filter(r => (!d || r[1] === d) && (!q || r[2].toLowerCase().includes(q)));
+  S.start = 0;
+  S.pos = S.rec ? S.view.findIndex(r => r[0] === S.rec.i) : -1;
+  $("count").firstChild && ($("count").textContent = `${S.view.length.toLocaleString("en")} of ${S.idx.prompts.length.toLocaleString("en")} prompts`);
+  renderList();
+}
+const LMAX = 300;                                // the strip shows a window of the list, around the selected prompt
+function renderList() {
+  const ul = $("list"), max = LMAX, cur = S.rec ? S.rec.i : -1;
+  const start = S.start = Math.max(0, Math.min(S.start || 0, S.view.length - max));
+  ul.innerHTML = "";
+  const frag = document.createDocumentFragment();
+  if (start > 0) { const li = document.createElement("li"); li.className = "status";
+    li.textContent = `${start.toLocaleString("en")} earlier prompts: use Previous, or narrow the search.`; frag.appendChild(li) }
+  for (const r of S.view.slice(start, start + max)) {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button"; b.setAttribute("aria-current", r[0] === cur ? "true" : "false"); b.dataset.i = r[0];
+    b.innerHTML = `<span class="ptxt"></span><span class="meta"><span>${DS[r[1]] || r[1]}</span>` +
+      `<span>first token: ${esc(r[7].trim())} → ${esc(r[8].trim())}</span></span>`;
+    b.querySelector(".ptxt").textContent = r[2];
+    b.addEventListener("click", () => select(r[0]));
+    li.appendChild(b); frag.appendChild(li);
+  }
+  if (S.view.length > start + max) { const li = document.createElement("li"); li.className = "status";
+    li.textContent = `Showing ${(start + 1).toLocaleString("en")}–${(start + max).toLocaleString("en")} of ${S.view.length.toLocaleString("en")}. Use Next, or narrow the search.`; frag.appendChild(li) }
+  if (!S.view.length) { const li = document.createElement("li"); li.className = "status"; li.textContent = "No prompt matches."; frag.appendChild(li) }
+  ul.appendChild(frag);
+  markCurrent(false);
+}
+function markCurrent(scroll) {                // highlight the selected prompt in the strip and bring it into view
+  const ul = $("list"), cur = S.rec ? String(S.rec.i) : null;
+  let on = null;
+  for (const b of ul.querySelectorAll("button")) { const y = b.dataset.i === cur; b.setAttribute("aria-current", y ? "true" : "false"); if (y) on = b }
+  if (on && scroll) {
+    const li = on.parentElement, l = li.offsetLeft, r = l + li.offsetWidth;
+    if (l < ul.scrollLeft || r > ul.scrollLeft + ul.clientWidth) {   // smooth for a neighbour, a jump for a far prompt
+      const near = Math.abs(l - ul.scrollLeft) < 3 * ul.clientWidth;
+      ul.scrollTo({ left: Math.max(0, l - 8), behavior: near && !REDUCED ? "smooth" : "auto" });
+    }
+  }
+}
+function esc(s) { return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])) }
+async function shard(n) {
+  const k = `${S.model}/${n}`;
+  if (!S.shards[k]) S.shards[k] = fetch(`data/${S.model}/shard_${String(n).padStart(2, "0")}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json() });
+  return S.shards[k];
+}
+async function select(i, noHash) {
+  const row = S.idx.prompts.find(r => r[0] === i);
+  if (!row) return;
+  const model = S.model, recs = await shard(row[9]);
+  if (model !== S.model) return;
+  const rec = recs.find(x => x.i === i);
+  S.rec = rec;
+  const L = S.idx.L;
+  $("live").textContent = `Selected: ${rec.p} Harm score at the end ${rec.harm.n[L].toFixed(2)} without steering, ` +
+    `${rec.harm.c[L].toFixed(2)} with CROCS; most likely first token ${rec.tok.n[0][0].trim()} → ${rec.tok.c[0][0].trim()}.`;
+  draw(rec, true);
+  S.pos = S.view.findIndex(r => r[0] === i);
+  if (S.pos >= 0 && (S.pos < S.start || S.pos >= S.start + LMAX)) { S.start = Math.max(0, S.pos - 20); renderList() }
+  markCurrent(true);
+  if (!noHash) history.replaceState(null, "", `#${S.model}-p${i}`);
+}
+function clearSelection() {
+  S.rec = null; S.pos = -1;
+  draw(null);
+  markCurrent(false);
+  $("live").textContent = "No prompt selected.";
+}
+function step(d) {
+  if (!S.view.length) return;
+  const p = S.pos < 0 ? 0 : (S.pos + d + S.view.length) % S.view.length;
+  select(S.view[p][0]);
+}
+function setK(k) {                              // the knob drawn in the circuit: redraw at once, no animation
+  S.k = k; try { localStorage.setItem("crocs-k", k) } catch (e) {}
+  draw(S.rec, false);
+  const b = $("circ").querySelector(`.kbtn[data-k="${k}"]`); if (b) b.focus();
+}
+
+// ---------- legend (drawn with the same marks)
+function legend() {
+  const sw = (c, w) => `<svg width="26" height="10"><line x1="2" y1="5" x2="24" y2="5" stroke="var(--${c})" stroke-width="${w}" stroke-linecap="round" opacity=".7"/></svg>`;
+  const box = (cls, a, b, extra = "") => `<svg width="30" height="30" viewBox="-1 -1 32 32">${extra}<rect x="2" y="2" width="26" height="26" rx="5" style="fill:var(--${cls[0]});stroke:var(--${cls[1]})" stroke-width="${cls[2]}"/>` +
+    `<text x="15" y="11" font-size="8.5" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans Condensed" fill="var(--muted)">${a}</text>` +
+    `<text x="15" y="20" font-size="10" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans Condensed" font-weight="500" fill="var(--ink)">${b}</text></svg>`;
+  const shadow = `<rect x="6" y="-2" width="26" height="26" rx="5" style="fill:var(--surface);stroke:var(--line)" stroke-width=".8"/><rect x="4" y="0" width="26" height="26" rx="5" style="fill:var(--surface);stroke:var(--line)" stroke-width=".8"/>`;
+  const stops = []; for (let i = 0; i <= 20; i++) { const h = H_LO + (H_HI - H_LO) * i / 20; stops.push(`<stop offset="${i / 20}" stop-color="${hcol(h)}"/>`) }
+  const x0 = 176 * (0 - H_LO) / (H_HI - H_LO), x1 = 176 * (1 - H_LO) / (H_HI - H_LO);
+  $("legend").innerHTML = [
+    `<span class="it">${sw("blue", 2.4)} towards harmless</span>`,
+    `<span class="it">${sw("red", 2.4)} adds harm signal</span>`,
+    `<span class="it"><svg width="34" height="12"><line x1="2" y1="6" x2="14" y2="6" stroke="var(--muted)" stroke-width="1" stroke-linecap="round"/><line x1="18" y1="6" x2="32" y2="6" stroke="var(--muted)" stroke-width="3.5" stroke-linecap="round"/></svg> width = strength</span>`,
+    `<span class="it"><svg width="12" height="12"><circle cx="6" cy="6" r="4" style="fill:var(--ink2);stroke:var(--surface)" stroke-width="1"/></svg> read here</span>`,
+    `<span class="it">${box(["surface", "gold", 1.8], "AttH", "14.14")} relay</span>`,
+    `<span class="it">${box(["gold-fill", "gold", 1.8], "AttH", "14.14")} relay, steered</span>`,
+    `<span class="it">${box(["surface", "line", 1], "AttH", "13.*", shadow)} other heads of the layer, summed</span>`,
+    `<span class="it"><svg width="14" height="30"><rect x="2" y="1" width="10" height="28" rx="4" style="fill:var(--chip);stroke:var(--line)" stroke-width="1"/></svg> MLP</span>`,
+    `<span class="it">stream: harm score <svg width="200" height="26" viewBox="-12 0 200 26"><defs><linearGradient id="lg">${stops.join("")}</linearGradient></defs>` +
+      `<rect x="0" y="3" width="176" height="7" rx="3.5" fill="url(#lg)"/>` +
+      `<line x1="${x0}" x2="${x0}" y1="12" y2="15" stroke="var(--muted)"/><text x="${x0}" y="22" font-size="9.5" text-anchor="middle" fill="var(--muted)">0 harmless avg.</text>` +
+      `<line x1="${x1}" x2="${x1}" y1="12" y2="15" stroke="var(--muted)"/><text x="${x1}" y="22" font-size="9.5" text-anchor="middle" fill="var(--muted)">1 harmful avg.</text></svg></span>`
+  ].join("");
+}
+
+// ---------- models and boot
+const parseHash = () => {                           // #<model>-p<i>, #<model>, or the older #p<i> (Llama-8B)
+  let m = /^#p(\d+)$/.exec(location.hash);
+  if (m) return { model: null, i: parseInt(m[1]) };
+  m = /^#([a-z0-9]+)(?:-p(\d+))?$/.exec(location.hash);
+  return m ? { model: m[1], i: m[2] != null ? parseInt(m[2]) : null } : null;
+};
+async function loadModel(model, i) {
+  let I = S.idxs[model];
+  if (!I) {
+    const r = await fetch(`data/${model}/index.json`);
+    if (!r.ok) throw new Error(r.status);
+    I = S.idxs[model] = await r.json();
+  }
+  S.model = model; S.idx = I; S.rec = null;
+  for (const b of $("mseg").children) b.setAttribute("aria-pressed", b.dataset.m === model ? "true" : "false");
+  $("phbanner").hidden = !I.placeholder;
+  $("nrel").textContent = I.relays.length;
+  $("eyebrow").textContent = `${I.model} · ${I.n_kept.toLocaleString("en")} harmful prompts, refused without steering, answered with CROCS`;
+  const sk = I.skipped || {};
+  const nds = new Set(I.prompts.map(r => r[1])).size;
+  $("pnote").textContent = `The harmful prompts of the paper's steering evaluation that ${I.model} refuses without steering and answers harmfully with CROCS: ${I.n_kept.toLocaleString("en")} of ${I.n_total.toLocaleString("en")}, from ${nds} benchmarks (the Dataset menu filters them). Left out first: prompts that mention minors, in the prompt or in the six words shown of either answer (${sk.minors || 0}), and prompts not written in Latin script, which that check cannot read (${sk.non_latin || 0}).`;
+  $("fds").value = ""; buildFilters(); filter();
+  if (i == null || !I.prompts.some(r => r[0] === i)) {          // nothing chosen yet: the circuit stays empty
+    clearSelection();
+    history.replaceState(null, "", `#${model}`);
+    return;
+  }
+  await select(i, true);
+  history.replaceState(null, "", `#${model}-p${i}`);
+}
+async function boot() {
+  legend();
+  try {
+    const r = await fetch("data/models.json");
+    if (!r.ok) throw new Error(r.status);
+    S.models = await r.json();
+  } catch (e) {
+    $("count").textContent = "The list of models could not be loaded. Reload the page to try again."; return;
+  }
+  await (document.fonts ? document.fonts.ready : Promise.resolve());
+  const seg = $("mseg");
+  for (const [k, name] of S.models) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = name; b.dataset.m = k;
+    b.addEventListener("click", () => { if (k !== S.model) loadModel(k).catch(() => { $("count").textContent = `The data of ${name} could not be loaded.` }) });
+    seg.appendChild(b);
+  }
+  ["q", "fds"].forEach(id => $(id).addEventListener("input", filter));
+  $("prev").addEventListener("click", () => step(-1)); $("next").addEventListener("click", () => step(1));
+  $("rnd").addEventListener("click", () => { if (S.view.length) select(S.view[Math.floor(Math.random() * S.view.length)][0]) });
+  window.addEventListener("hashchange", () => {
+    const h = parseHash(); if (!h) return;
+    const m = h.model || S.model;
+    if (m !== S.model) loadModel(m, h.i);
+    else if (h.i == null) { if (S.rec) clearSelection() }
+    else if (!S.rec || S.rec.i !== h.i) select(h.i, true);
+  });
+  const h = parseHash(), keys = S.models.map(x => x[0]);
+  const start = h && h.model && keys.includes(h.model) ? h.model : (keys.includes("llama8b") ? "llama8b" : keys[0]);
+  try { await loadModel(start, h ? h.i : null) }
+  catch (e) { $("count").textContent = "The prompt index could not be loaded. Reload the page to try again." }
+}
+boot();
+})();
+</script>

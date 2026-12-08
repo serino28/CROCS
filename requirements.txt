@@ -1,0 +1,18 @@
+# Versions of the runs in the paper (Python 3.11, CUDA 12.1). Install torch first if your CUDA differs:
+#   pip install torch==2.4.1 --index-url https://download.pytorch.org/whl/cu121
+torch==2.4.1
+transformers==5.12.1
+accelerate==1.14.0
+datasets==5.0.0
+huggingface_hub==1.21.0
+numpy==2.4.6
+pandas==3.0.3
+scipy==1.17.1
+scikit-learn==1.9.0
+sentence-transformers==5.6.0
+openpyxl==3.1.5
+tqdm==4.68.3
+matplotlib==3.11.2
+# Arditi et al.'s code (third_party/refusal_direction) imports these
+einops==0.8.2
+jaxtyping==0.3.11

@@ -1,0 +1,27 @@
+{
+ "model": "Qwen/Qwen2.5-72B-Instruct",
+ "additive_layer": 46,
+ "actadd_layer": 50,
+ "n_layers": 80,
+ "sigma_resid": 119.81307983398438,
+ "crocs_first_layer": 40,
+ "summary": {
+  "actadd": {
+   "undone_share": 0.6230209122111833,
+   "along_attention": -0.04812602366723073,
+   "along_mlp": -0.492020935882465,
+   "spearman_reaction_vs_signal": 0.6293635610673776,
+   "crocs_heads_own_signal_undone": 0.6402111306196252,
+   "harm_score_last_layer": 0.37668904662132263
+  },
+  "additive": {
+   "undone_share": 0.4440489369508695,
+   "along_attention": -0.04678701776936833,
+   "along_mlp": -0.34545680036535487,
+   "spearman_reaction_vs_signal": 0.3903127426648358,
+   "crocs_heads_own_signal_undone": 0.4570121884252094,
+   "harm_score_last_layer": 0.549422025680542
+  }
+ },
+ "seconds": 999
+}
